@@ -185,6 +185,13 @@ def _promos(lang: str) -> list[tuple[str, str]]:
             f"हर उत्तर आपकी अपनी जन्म कुंडली और दशा से।" if hi else
             f"💬 {q.credits} questions for just ₹{q.rupees} (₹{q.rupees / q.credits:.0f} per question), "
             f"every answer read from your own birth chart and dashas.", "/"))
+    if "starter_email3" in P:
+        s = P["starter_email3"]
+        out.append((
+            f"🆕 नए खाते के लिए: {s.credits} विस्तृत उत्तर केवल ₹{s.rupees} में, ईमेल से। "
+            f"हर उत्तर आपकी अपनी जन्म कुंडली और दशा से।" if hi else
+            f"🆕 New accounts: {s.credits} detailed answers for just ₹{s.rupees}, sent by email. "
+            f"Every answer read from your own birth chart and dashas.", "/"))
     if "k3" in P:
         k = P["k3"]
         out.append((
