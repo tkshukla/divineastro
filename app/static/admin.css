@@ -380,6 +380,15 @@ code, .utr, .code {
 .bl.orange .bl-fill { background: var(--v-orange); }
 .tr-table summary { cursor: pointer; padding: 4px 0; font-size: 0.9rem; }
 .tr-table[open] summary { margin-bottom: 10px; }
+.tr-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 0.88rem; }
+.tr-custom label { opacity: 0.8; }
+.tr-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+.tr-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 0.82rem; }
+.tr-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.tr-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.bl li.pick { cursor: pointer; border-radius: 6px; }
+.bl li.pick:hover .bl-label, .bl li.pick:focus-visible .bl-label { text-decoration: underline; }
+.bl li.pick:focus-visible { outline: 2px solid rgba(240, 198, 116, 0.7); outline-offset: 2px; }
 @media (max-width: 640px) {
   .tr-grid { grid-template-columns: 1fr; }
   .tile .t-value { font-size: 1.6rem; }

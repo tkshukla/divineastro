@@ -1034,14 +1034,24 @@ def day_report(db: Session, day: dt.date, now: dt.datetime | None = None) -> dic
     }
 
 
-def summary(db: Session, days: int = 30, now: dt.datetime | None = None) -> dict:
-    """Everything the Traffic tab shows, for the last `days` IST calendar days."""
+def summary(db: Session, days: int = 30, now: dt.datetime | None = None, *,
+            start: dt.date | None = None, end: dt.date | None = None,
+            f_source: str | None = None, f_device: str | None = None,
+            f_campaign: str | None = None) -> dict:
+    """Everything the Traffic tab shows, for the last `days` IST calendar days,
+    or for the IST dates `start`..`end` when given. The f_ filters keep only
+    visits from one source, device or campaign; new users are filtered by their
+    sign-up source and campaign (sign-ups have no device)."""
     now = now or utcnow()
     today = now.astimezone(IST).date()
-    n = max(1, min(int(days), 180))
-    span = max(n, 30)                      # the fixed today / 7d / 30d tiles need 30 days
-    first_day = today - dt.timedelta(days=span - 1)
-    start_utc = dt.datetime.combine(first_day, dt.time.min, IST).astimezone(dt.timezone.utc)
+    if start is not None:
+        first_day, last_day = start, end
+        n = (end - start).days + 1
+    else:
+        n = max(1, min(int(days), 180))
+        first_day, last_day = today - dt.timedelta(days=n - 1), today
+    span_first = min(first_day, today - dt.timedelta(days=29))   # the fixed today / 7d / 30d tiles need 30 days
+    start_utc = dt.datetime.combine(span_first, dt.time.min, IST).astimezone(dt.timezone.utc)
 
     visits = db.execute(
         select(Visit.ts, Visit.path, Visit.source, Visit.campaign, Visit.device, Visit.visitor)
@@ -1050,13 +1060,22 @@ def summary(db: Session, days: int = 30, now: dt.datetime | None = None) -> dict
         select(User.created_at, User.signup_source, User.signup_campaign, User.provider)
         .where(User.created_at >= start_utc,
                or_(User.signup_source.is_(None), User.signup_source.notin_(NOT_SIGNUPS)))).all()
+    if f_source or f_device or f_campaign:
+        visits = [v for v in visits
+                  if (not f_source or v.source == f_source)
+                  and (not f_device or v.device == f_device)
+                  and (not f_campaign or v.campaign == f_campaign)]
+    if f_source or f_campaign:
+        users = [u for u in users
+                 if (not f_source or u.signup_source == f_source)
+                 and (not f_campaign or u.signup_campaign == f_campaign)]
 
     pageviews: Counter = Counter()
     per_day_visitors: dict[dt.date, set] = defaultdict(set)
     first_visit: dict[tuple, tuple] = {}            # (day, visitor) -> (source, campaign, device)
     path_views: Counter = Counter()
     path_visitors: dict[str, set] = defaultdict(set)
-    range_days = {today - dt.timedelta(days=i) for i in range(n)}
+    range_days = {first_day + dt.timedelta(days=i) for i in range(n)}
 
     for ts, path, source, campaign, device, visitor in visits:
         day = _local_day(ts)
@@ -1087,7 +1106,7 @@ def summary(db: Session, days: int = 30, now: dt.datetime | None = None) -> dict
 
     daily = []
     for i in range(n):
-        day = today - dt.timedelta(days=n - 1 - i)
+        day = first_day + dt.timedelta(days=i)
         daily.append({
             "date": day.isoformat(), "label": f"{day.day} {day.strftime('%b')}",
             "visitors": len(per_day_visitors.get(day, ())),
@@ -1107,12 +1126,31 @@ def summary(db: Session, days: int = 30, now: dt.datetime | None = None) -> dict
     src_counter: Counter = Counter()
     dev_counter: Counter = Counter()
     camp_counter: Counter = Counter()
+    src_by_day: Counter = Counter()
     for (day, _visitor), (source, campaign, device) in first_visit.items():
         if day in range_days:
             src_counter[source] += 1
+            src_by_day[(day, source)] += 1
             dev_counter[device] += 1
             if campaign:
                 camp_counter[campaign] += 1
+
+    top_names = [name for name, _ in src_counter.most_common(6)]
+    has_other = len(src_counter) > len(top_names)
+    source_daily_rows = []
+    for row in daily:
+        day = dt.date.fromisoformat(row["date"])
+        counts = [src_by_day.get((day, name), 0) for name in top_names]
+        if has_other:
+            counts.append(sum(c for (d, name), c in src_by_day.items()
+                              if d == day and name not in top_names))
+        source_daily_rows.append({"date": row["date"], "label": row["label"], "counts": counts})
+    source_daily = {"names": top_names + (["other"] if has_other else []), "rows": source_daily_rows}
+    campaign_table = [
+        {"campaign": c, "visitors": camp_counter.get(c, 0), "signups": signup_campaigns.get(c, 0),
+         "rate": round(signup_campaigns[c] / camp_counter[c], 4) if camp_counter.get(c) else None}
+        for c in sorted(set(camp_counter) | set(signup_campaigns),
+                        key=lambda c: (-camp_counter.get(c, 0), -signup_campaigns.get(c, 0), c))[:12]]
 
     totals = _totals(daily, since_day.isoformat() if since_day else None)
     range_start = dt.datetime.combine(
@@ -1125,7 +1163,9 @@ def summary(db: Session, days: int = 30, now: dt.datetime | None = None) -> dict
         or_(User.signup_source.is_(None), User.signup_source.notin_(NOT_SIGNUPS)))).scalar_one() or 0
 
     return {
-        "range": {"days": n, "from": daily[0]["date"], "to": daily[-1]["date"], "tz": "Asia/Kolkata"},
+        "range": {"days": n, "from": daily[0]["date"], "to": daily[-1]["date"], "tz": "Asia/Kolkata",
+                  "custom": start is not None},
+        "filters": {"source": f_source, "device": f_device, "campaign": f_campaign},
         "windows": {"today": window(1), "d7": window(7), "d30": window(30)},
         "totals": totals,
         "funnel": funnel(db, range_start, totals["visitors"], totals["new_users"]),
@@ -1137,6 +1177,8 @@ def summary(db: Session, days: int = 30, now: dt.datetime | None = None) -> dict
         "providers": _top(providers),
         "devices": _top(dev_counter),
         "campaigns": _top(camp_counter, 6),
+        "campaign_table": campaign_table,
+        "source_daily": source_daily,
         "pages": [{"label": p, "count": c, "visitors": len(path_visitors[p])}
                   for p, c in path_views.most_common(8)],
         "tracking_since": since_day.isoformat() if since_day else None,

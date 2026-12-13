@@ -172,6 +172,14 @@
             <button type="button" class="chip" data-days="90" aria-pressed="false">Last 90 days</button>
           </div>
         </div>
+        <div class="tr-custom" role="group" aria-label="Custom date range">
+          <label for="tr-from">From</label>
+          <input type="date" id="tr-from" class="chip" />
+          <label for="tr-to">To</label>
+          <input type="date" id="tr-to" class="chip" />
+          <button type="button" class="chip" id="tr-apply">Show these dates</button>
+        </div>
+        <div class="tr-filters" id="tr-filters" hidden></div>
         <div class="tiles" id="tr-tiles"></div>
         <p class="pane-help" id="tr-note" style="margin:14px 0 0;"></p>
       </div>
@@ -209,6 +217,18 @@
           <h4 class="tr-title"><span class="dot dot-orange" aria-hidden="true"></span> New users per day</h4>
           <div class="chart" id="chart-new"></div>
         </div>
+      </div>
+
+      <div class="card">
+        <h4 class="tr-title">Visitors per day, by where they came from</h4>
+        <div class="chart" id="chart-sources"></div>
+        <div class="tr-legend" id="tr-source-legend"></div>
+      </div>
+
+      <div class="card">
+        <h4 class="tr-title">Campaigns: visitors and new users</h4>
+        <p class="pane-help" style="margin:0 0 10px;">Tagged links (utm_campaign). Click a campaign to see only its traffic.</p>
+        <div id="tr-campaigns"></div>
       </div>
 
       <div class="tr-grid">

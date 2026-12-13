@@ -1051,6 +1051,8 @@ async function loadUpi() {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let trDays = 30;
+let trStart = null, trEnd = null;      // a custom IST date range overrides trDays when both are set
+const trFilter = {};                    // source / device / campaign -> value, sent as query params
 let trData = null;
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
@@ -1207,6 +1209,13 @@ function barList(host, rows, o = {}) {
   const ul = el('ul', `bl${o.color === 'orange' ? ' orange' : ''}`);
   rows.forEach((r) => {
     const li = el('li');
+    if (o.onPick) {
+      li.className = 'pick';
+      li.tabIndex = 0;
+      li.setAttribute('role', 'button');
+      li.onclick = () => o.onPick(r.label);
+      li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); o.onPick(r.label); } };
+    }
     const top = el('div', 'bl-top');
     top.append(
       el('span', o.mono ? 'bl-label mono' : 'bl-label', o.raw ? r.label : niceLabel(r.label)),
@@ -1219,6 +1228,119 @@ function barList(host, rows, o = {}) {
     ul.appendChild(li);
   });
   host.appendChild(ul);
+}
+
+const SOURCE_COLORS = ['#f0c674', '#7aa2f7', '#9ece6a', '#bb9af7', '#f7768e', '#7dcfff', '#ff9e64', '#8c8c8c'];
+
+function drawSourceDaily(host, sd) {
+  host.textContent = '';
+  const legend = $('#tr-source-legend');
+  legend.textContent = '';
+  if (!sd || !sd.rows.length || !sd.names.length) {
+    host.appendChild(el('p', 'empty', 'Nothing recorded yet.'));
+    return;
+  }
+  const W = Math.max(280, host.clientWidth || 560), H = 232;
+  const m = { l: 44, r: 10, t: 12, b: 30 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const totals = sd.rows.map((r) => r.counts.reduce((a, b) => a + b, 0));
+  const peak = Math.max(1, ...totals);
+  const raw = Math.max(1, Math.ceil(peak / 4));
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((k) => k * mag).find((v) => v >= raw);
+  const top = step * 4;
+  const y = (v) => m.t + ph - (v / top) * ph;
+
+  const svg = svgEl('svg', {
+    viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img',
+    'aria-label': `Visitors per day by source, ${sd.rows.length} days. Peak ${peak}. The table of daily numbers is below.`,
+  });
+  for (let i = 0; i <= 4; i++) {
+    const yy = y(step * i);
+    svg.appendChild(svgEl('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, class: i === 0 ? 'viz-axis' : 'viz-grid' }));
+    svg.appendChild(svgEl('text', { x: m.l - 8, y: yy + 4, 'text-anchor': 'end' }, fmt(step * i)));
+  }
+  const slot = pw / sd.rows.length;
+  const bw = Math.max(2, Math.min(24, slot - (slot >= 8 ? 2 : 1)));
+  const every = Math.max(1, Math.ceil(64 / slot));
+  sd.rows.forEach((row, i) => {
+    const x = m.l + i * slot + (slot - bw) / 2;
+    let acc = 0;
+    row.counts.forEach((v, j) => {
+      if (!v) return;
+      const rect = svgEl('rect', {
+        x, y: y(acc + v), width: bw, height: (v / top) * ph,
+        fill: SOURCE_COLORS[j % SOURCE_COLORS.length],
+      });
+      rect.appendChild(svgEl('title', {}, `${row.label} · ${niceLabel(sd.names[j])}: ${fmt(v)}`));
+      svg.appendChild(rect);
+      acc += v;
+    });
+    if (i % every === 0) {
+      svg.appendChild(svgEl('text', { x: x + bw / 2, y: H - 8, 'text-anchor': 'middle' }, row.label));
+    }
+  });
+  host.appendChild(svg);
+
+  sd.names.forEach((name, j) => {
+    const item = el('span', 'tr-legend-item');
+    const swatch = el('span', 'tr-swatch');
+    swatch.style.background = SOURCE_COLORS[j % SOURCE_COLORS.length];
+    item.append(swatch, document.createTextNode(niceLabel(name)));
+    legend.appendChild(item);
+  });
+}
+
+function renderCampaignTable(rows) {
+  const box = $('#tr-campaigns');
+  box.textContent = '';
+  if (!rows || !rows.length) {
+    box.appendChild(el('p', 'empty', 'No tagged campaigns in this range yet.'));
+    return;
+  }
+  const t = el('table', 'admin-table');
+  const head = el('tr');
+  ['Campaign', 'Visitors', 'New users', 'Sign-up rate'].forEach((h) => head.appendChild(el('th', null, h)));
+  t.appendChild(el('thead')).appendChild(head);
+  const body = el('tbody');
+  rows.forEach((r) => {
+    const tr = el('tr');
+    const btn = el('button', 'chip', r.campaign);
+    btn.type = 'button';
+    btn.onclick = () => setFilter('campaign', r.campaign);
+    const first = el('td');
+    first.appendChild(btn);
+    tr.append(first, el('td', null, fmt(r.visitors)), el('td', null, fmt(r.signups)), el('td', null, pct(r.rate)));
+    body.appendChild(tr);
+  });
+  t.appendChild(body);
+  box.appendChild(t);
+}
+
+const FILTER_LABELS = { source: 'Source', device: 'Device', campaign: 'Campaign' };
+
+function setFilter(key, value) {
+  if (value) trFilter[key] = value;
+  else delete trFilter[key];
+  loadTraffic();
+}
+
+function renderFilters(d) {
+  const box = $('#tr-filters');
+  box.textContent = '';
+  const keys = Object.keys(trFilter);
+  box.hidden = !keys.length;
+  if (!keys.length) return;
+  box.appendChild(el('span', 'pane-help', 'Showing only: '));
+  keys.forEach((k) => {
+    const b = el('button', 'chip on', `${FILTER_LABELS[k]}: ${niceLabel(trFilter[k])} ×`);
+    b.type = 'button';
+    b.setAttribute('aria-label', `Remove the ${FILTER_LABELS[k].toLowerCase()} filter`);
+    b.onclick = () => setFilter(k, null);
+    box.appendChild(b);
+  });
+  box.appendChild(el('span', 'pane-help',
+    ' The sign-up funnel and the in-app sections show all traffic. New users are not split by device.'));
 }
 
 function renderDailyTable(days) {
@@ -1393,6 +1515,7 @@ function renderInApp(d) {
 
 function renderTraffic(d) {
   const tot = d.totals, w = d.windows;
+  renderFilters(d);
   const tiles = $('#tr-tiles');
   tiles.textContent = '';
   tiles.append(
@@ -1445,17 +1568,21 @@ function renderTraffic(d) {
   draw();
   ['#chart-visitors', '#chart-new'].forEach((s) => { $(s)._redraw = draw; });
 
+  const drawSources = () => drawSourceDaily($('#chart-sources'), d.source_daily);
+  drawSources();
+  $('#chart-sources')._redraw = drawSources;
+  renderCampaignTable(d.campaign_table);
   renderFunnel(d.funnel);
   renderInApp(d);
-  barList($('#bl-sources'), d.sources.filter((r) => r.label !== 'internal'));
+  barList($('#bl-sources'), d.sources.filter((r) => r.label !== 'internal'), { onPick: (v) => setFilter('source', v) });
   barList($('#bl-signup'), d.signup_sources, { color: 'orange' });
   barList($('#bl-pages'), d.pages, {
     raw: true, mono: true,
     value: (r) => `${fmt(r.count)} views · ${fmt(r.visitors)} visitors`,
   });
-  barList($('#bl-devices'), d.devices);
+  barList($('#bl-devices'), d.devices, { onPick: (v) => setFilter('device', v) });
   barList($('#bl-providers'), d.providers, { color: 'orange' });
-  barList($('#bl-campaigns'), d.campaigns, { raw: true });
+  barList($('#bl-campaigns'), d.campaigns, { raw: true, onPick: (v) => setFilter('campaign', v) });
   renderDailyTable(days);
 }
 
@@ -1469,7 +1596,10 @@ async function loadTraffic() {
   const root = $('#traffic-root');
   root.classList.add('is-loading');               // hold the frame while refetching — no layout jump
   try {
-    trData = await api(`/api/admin/traffic?days=${trDays}`);
+    const q = new URLSearchParams();
+    if (trStart && trEnd) { q.set('start', trStart); q.set('end', trEnd); } else q.set('days', String(trDays));
+    Object.entries(trFilter).forEach(([k, v]) => q.set(k, v));
+    trData = await api(`/api/admin/traffic?${q}`);
     loadDayReport(drDay);
     renderTraffic(trData);
     fillOverviewCounters(trData);
@@ -1482,9 +1612,22 @@ async function loadTraffic() {
 }
 
 function wireTraffic() {
+  const todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  $('#tr-from').max = todayIST;
+  $('#tr-to').max = todayIST;
+  $('#tr-apply').onclick = () => {
+    const from = $('#tr-from').value, to = $('#tr-to').value;
+    if (!from || !to) { $('#tr-note').textContent = 'Pick both a start and an end date.'; return; }
+    if (from > to) { $('#tr-note').textContent = 'The start date must be on or before the end date.'; return; }
+    trStart = from;
+    trEnd = to;
+    $$('#tr-range .chip').forEach((x) => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+    loadTraffic();
+  };
   $$('#tr-range .chip').forEach((b) => {
     b.onclick = () => {
       trDays = Number(b.dataset.days);
+      trStart = trEnd = null;
       $$('#tr-range .chip').forEach((x) => {
         x.classList.toggle('on', x === b);
         x.setAttribute('aria-pressed', String(x === b));
@@ -1499,10 +1642,10 @@ function wireTraffic() {
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        ['#chart-visitors', '#chart-new'].forEach((s) => { const h = $(s); if (h && h._redraw) h._redraw(); });
+        ['#chart-visitors', '#chart-new', '#chart-sources'].forEach((s) => { const h = $(s); if (h && h._redraw) h._redraw(); });
       });
     });
-    ['#chart-visitors', '#chart-new'].forEach((s) => ro.observe($(s)));
+    ['#chart-visitors', '#chart-new', '#chart-sources'].forEach((s) => ro.observe($(s)));
   }
 }
 

@@ -451,6 +451,23 @@ def part2() -> None:
     check("the response carries every section", keys <= set(t0), str(keys - set(t0)))
     check("30 days -> 30 daily points, oldest first", len(t0["daily"]) == 30
           and t0["daily"][0]["date"] < t0["daily"][-1]["date"])
+    today_ist = dt.datetime.now(an.IST).date()
+    yday = (today_ist - dt.timedelta(days=1)).isoformat()
+    rng = a.get(f"{BASE}/api/admin/traffic?start={yday}&end={yday}", timeout=30).json()
+    check("a custom one-day range returns that day only",
+          rng["range"]["custom"] and rng["range"]["from"] == yday == rng["range"]["to"] and len(rng["daily"]) == 1,
+          str(rng["range"]))
+    check("a custom range without an end is refused",
+          a.get(f"{BASE}/api/admin/traffic?start={yday}", timeout=30).status_code == 400)
+    check("a range that ends in the future is refused",
+          a.get(f"{BASE}/api/admin/traffic?start={yday}&end={(today_ist + dt.timedelta(days=1)).isoformat()}",
+                timeout=30).status_code == 400)
+    fil = a.get(f"{BASE}/api/admin/traffic?days=30&source=no-such-source", timeout=30).json()
+    check("a source filter with no matches leaves no visitors",
+          fil["totals"]["visitors"] == 0 and fil["filters"]["source"] == "no-such-source", str(fil["totals"]))
+    check("the source-by-day chart has a row per day",
+          len(t0["source_daily"]["rows"]) == 30 and all(
+              len(r["counts"]) == len(t0["source_daily"]["names"]) for r in t0["source_daily"]["rows"]))
     check("days=0 is clamped to 1, days=999 to 180",
           len(a.get(f"{BASE}/api/admin/traffic?days=0", timeout=30).json()["daily"]) == 1
           and len(a.get(f"{BASE}/api/admin/traffic?days=999", timeout=30).json()["daily"]) == 180)

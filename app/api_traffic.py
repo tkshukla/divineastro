@@ -99,11 +99,30 @@ def admin_traffic_day(date: str | None = None, _: User = Depends(admin),
 
 
 @router.get("/admin/traffic")
-def admin_traffic(days: int = 30, _: User = Depends(admin),
-                  db: Session = Depends(get_db)) -> dict:
+def admin_traffic(days: int = 30, start: str | None = None, end: str | None = None,
+                  source: str | None = None, device: str | None = None,
+                  campaign: str | None = None,
+                  _: User = Depends(admin), db: Session = Depends(get_db)) -> dict:
     """Visitors, page views, new users, the sign-up funnel and where they came
-    from, for the last `days` days (1-180, IST calendar days)."""
-    out = analytics.summary(db, days)
+    from, for the last `days` days (1-180, IST calendar days), or for the IST
+    dates `start`..`end` (up to a year, ending today or earlier). `source`,
+    `device` and `campaign` keep only one slice of the traffic."""
+    import datetime as dt
+    first = last = None
+    if start or end:
+        if not (start and end):
+            raise HTTPException(400, "Give both start and end, as YYYY-MM-DD.")
+        try:
+            first, last = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
+        except ValueError:
+            raise HTTPException(400, "start and end must be YYYY-MM-DD.")
+        today = analytics.utcnow().astimezone(analytics.IST).date()
+        if first > last or last > today or (last - first).days >= 366:
+            raise HTTPException(400, "The range must run from an earlier date to today or before, "
+                                     "and cover at most a year.")
+    filters = {"f_source": (source or "")[:60] or None, "f_device": (device or "")[:20] or None,
+               "f_campaign": (campaign or "")[:80] or None}
+    out = analytics.summary(db, days, start=first, end=last, **filters)
     from . import push                     # DIVASTRO-112: daily web-push subscribers
     out["push"] = push.admin_summary(db)
     from . import emailed_answers           # DIVASTRO-155: today's Starter emailed answers
