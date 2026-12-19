@@ -143,6 +143,12 @@ class ReportPdfs(unittest.TestCase):
                         self.assertGreater(len(svg), 2000, f"{key} looks empty")
                     self.assertGreaterEqual(out.forms, 1, "no SVG form XObject in the PDF")
 
+    def test_hindi_chart_squares_keep_latin_labels(self):
+        out = self.get("life_book", "hi")
+        for key in ("d1_north", "d1_south", "d9_north", "d9_south"):
+            svg = out.files[out.data[key]]
+            self.assertIsNone(re.search(r"[ऀ-ॿ]", svg), f"{key} has Devanagari text")
+
     def test_no_error_or_placeholder_text(self):
         for label in MIN_PAGES:
             for lang in LANGS:

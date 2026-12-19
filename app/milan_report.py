@@ -421,7 +421,7 @@ def report_facts(pair: dict, lang: str = "en", today: dt.date | None = None) -> 
 # The PDF
 # --------------------------------------------------------------------------
 
-def _d1_svg(session, language: str) -> str:
+def _d1_svg(session) -> str:
     """One chart's Rashi (D1) square, North Indian, as the other reports draw it ("" if
     it cannot be drawn)."""
     import os
@@ -431,7 +431,7 @@ def _d1_svg(session, language: str) -> str:
     try:
         target = os.path.join(scratch, "d1.svg")
         session.chart.draw_vedic(target, style="north_indian", theme="classic", size=520)
-        return pdf_report._translate_svg(pdf_report._read_svg(target), language)
+        return pdf_report._read_svg(target)
     except Exception as exc:
         log.info("milan report: chart drawing unavailable: %s", exc)
         return ""
@@ -529,7 +529,7 @@ def milan_report_pdf(pair: dict, *, brand: str = "Divine Astro", site: str = "di
     files: dict[str, str] = {}
     drawings = []
     for s in SIDES:
-        svg = _d1_svg(f["charts"][s], lang) if f["known"][s] else ""
+        svg = _d1_svg(f["charts"][s]) if f["known"][s] else ""
         if svg:
             files[f"{s}_d1.svg"] = svg
             drawings.append([f"{s}_d1.svg", T["d1"].format(who=who[s])])

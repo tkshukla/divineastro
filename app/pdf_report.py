@@ -1061,35 +1061,7 @@ class VargaChartWrapper:
         return None
 
 
-def _translate_svg(svg_code: str, language: str) -> str:
-    # Regional languages keep the squares' Latin labels: Typst does not shape
-    # Indic text inside SVG (see the note at the end of pdf_i18n.py).
-    if language != "hi":
-        return svg_code
-
-    replacements = {
-        ">Ari<": ">मेष<", ">Tau<": ">वृषभ<", ">Gem<": ">मिथुन<", ">Can<": ">कर्क<",
-        ">Leo<": ">सिंह<", ">Vir<": ">कन्या<", ">Lib<": ">तुला<", ">Sco<": ">वृश्चिक<",
-        ">Sag<": ">धनु<", ">Cap<": ">मकर<", ">Aqu<": ">कुंभ<", ">Pis<": ">मीन<",
-        ">Su ": ">सूर्य ", ">Mo ": ">चंद्र ", ">Ma ": ">मंगल ", ">Me ": ">बुध ",
-        ">Ju ": ">गुरु ", ">Ve ": ">शुक्र ", ">Sa ": ">शनि ", ">Ra ": ">राहु ", ">Ke ": ">केतु ",
-        ">Su<": ">सूर्य<", ">Mo<": ">चंद्र<", ">Ma<": ">मंगल<", ">Me<": ">बुध<",
-        ">Ju<": ">गुरु<", ">Ve<": ">शुक्र<", ">Sa<": ">शनि<", ">Ra<": ">राहु<", ">Ke<": ">केतु<",
-        ">ASC<": ">लग्न<", ">As<": ">लग्न<", ">ASC ": ">लग्न ", ">As ": ">लग्न ",
-        ">Pl ": ">यम ", ">Ur ": ">अरुण ", ">Ne ": ">वरुण ",
-        ">North Indian<": ">उत्तर भारतीय<", ">South Indian<": ">दक्षिण भारतीय<",
-        "Jan ": "जनवरी ", "Feb ": "फरवरी ", "Mar ": "मार्च ", "Apr ": "अप्रैल ",
-        "May ": "मई ", "Jun ": "जून ", "Jul ": "जुलाई ", "Aug ": "अगस्त ",
-        "Sep ": "सितंबर ", "Oct ": "अक्टूबर ", "Nov ": "नवंबर ", "Dec ": "दिसंबर ",
-    }
-    
-    for k, v in replacements.items():
-        svg_code = svg_code.replace(k, v)
-        
-    return svg_code
-
-
-def _vedic_svgs(session, language: str = "en") -> dict[str, str]:
+def _vedic_svgs(session) -> dict[str, str]:
     """Rashi (D1) and Navamsa (D9) squares for North and South Indian, as SVG source."""
     out: dict[str, str] = {}
     scratch = tempfile.mkdtemp(prefix="astro_vedic_")
@@ -1102,7 +1074,7 @@ def _vedic_svgs(session, language: str = "en") -> dict[str, str]:
             target = os.path.join(scratch, f"{name}.svg")
             try:
                 session.chart.draw_vedic(target, style=style, theme="classic", size=520)
-                out[name] = _translate_svg(_read_svg(target), language)
+                out[name] = _read_svg(target)
             except Exception:
                 pass
                 
@@ -1114,7 +1086,7 @@ def _vedic_svgs(session, language: str = "en") -> dict[str, str]:
                 try:
                     renderer = renderer_cls(size=520, theme="classic")
                     renderer.render_to_file(d9_wrapper, target)
-                    out[name] = _translate_svg(_read_svg(target), language)
+                    out[name] = _read_svg(target)
                 except Exception:
                     pass
         except Exception:
@@ -1881,7 +1853,7 @@ def chart_pdf(session, *, brand: str, site: str, when: dt.datetime | None = None
         files["wheel.svg"] = wheel_svg(session, theme="classic")
     except Exception:                   # a wheel that will not draw is not fatal
         pass
-    for name, svg in _vedic_svgs(session, language=language).items():
+    for name, svg in _vedic_svgs(session).items():
         files[f"{name}.svg"] = svg
 
     # DIVASTRO-168: no name row at all for a chart cast without a name.
@@ -2431,7 +2403,7 @@ def single_question_pdf(
 
     files: dict[str, str] = {}
     if hasattr(session, "chart"):
-        for name, svg in _vedic_svgs(session, language=language).items():
+        for name, svg in _vedic_svgs(session).items():
             files[f"{name}.svg"] = svg
     for k, label in (("d1_north", "D1 North"), ("d1_south", "D1 South"),
                      ("d9_north", "D9 North"), ("d9_south", "D9 South")):
@@ -2719,7 +2691,7 @@ def life_book_pdf(
 
     # The four chart drawings (D1 and D9, North and South Indian).
     files: dict[str, str] = {}
-    for name, svg in _vedic_svgs(session, language=language).items():
+    for name, svg in _vedic_svgs(session).items():
         files[f"{name}.svg"] = svg
     for key, label in (("d1_north", "D1 North Indian"), ("d1_south", "D1 South Indian"),
                        ("d9_north", "D9 North Indian"), ("d9_south", "D9 South Indian")):
