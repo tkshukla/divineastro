@@ -36,7 +36,8 @@ def _read(hi=False):
 
 
 def _houses(points):
-    return {"total": sum(points.values()),
+    total = sum(points.values())
+    return {"total": total, "score": wiki.score_of(total),
             "houses": [{"house": h, "lord": None, "points": p, "reasons": []} for h, p in points.items()]}
 
 
@@ -59,7 +60,7 @@ def test_hindi_house_card_has_no_english_scaffolding():
 def test_brief_gives_the_verdict_the_strongest_and_weakest_house_and_the_period():
     wr = _read()
     brief = wealth_plain.brief_md(wr, PLACES, PLANETS, "Mars", hi=False)
-    assert f"Your wealth score is {wr['total']}" in brief
+    assert f"Your wealth score is {wr['score']} out of 100" in brief
     assert "Your current major period is Mars" in brief
     assert "Your strongest money house is the" in brief or "No single money house stands out" in brief
 
@@ -109,7 +110,7 @@ def test_career_cards_use_career_houses_and_wording():
     assert "Income and gains" not in titles
     assert all("money" not in c["body"].lower() for c in cards if c["title"] == "Career and profession")
     brief = wealth_plain.brief_md(wr, PLACES, PLANETS, "Mars", hi=False, topic="career")
-    assert f"Your career score is {wr['total']}" in brief
+    assert f"Your career score is {wr['score']} out of 100" in brief
     assert "Your strongest career house is the" in brief or "No single career house stands out" in brief
 
 
@@ -131,9 +132,10 @@ def test_hindi_topic_headers_follow_the_topic():
 
 
 def test_band_thresholds_match_the_scoring():
-    assert wiki.band(3) == "supportive"
-    assert wiki.band(0) == "mixed"
-    assert wiki.band(-1) == "strained"
+    assert wiki.band(2) == "supportive"
+    assert wiki.band(1) == "mixed" and wiki.band(0) == "mixed"
+    assert wiki.band(-1) == "mixed"
+    assert wiki.band(-2) == "strained"
 
 
 if __name__ == "__main__":
