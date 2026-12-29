@@ -59,6 +59,7 @@ from .db import (
     EntryKind, QuestionLog, User, balance, email_balance, grant, init_db, session as db_session,
 )
 from .interpret import analyse
+from . import wiki
 from .interpret.topics import TOPICS
 
 STATIC = Path(__file__).parent / "static"
@@ -285,6 +286,14 @@ def _engine_lang(lang: str | None) -> str:
     return "hi" if lang == "hi" else "en"
 
 
+def _wiki_answer(session, result: dict, lang: str | None) -> None:
+    """ASTRO_QA_ENGINE=wiki: the engine's answer plus cited book readings; no model writes it."""
+    result["answer"], result["citations"] = wiki.qa_answer(
+        session.bundle["objects"]["ASC"]["sign"], result, hi=_engine_lang(lang) == "hi")
+    result["polished_by"] = "wiki"
+    result["llm_error"] = None
+
+
 def _pdf_lang(lang: str | None) -> str:
     """The language a kundali (chart) PDF is printed in: English, Hindi, or one
     of the regional languages whose script font this machine has
@@ -460,12 +469,16 @@ def ask(req: AskRequest, request: Request) -> dict:
         # the user can see exactly what the model changed.
         result["answer_engine"] = result["answer"]
         provider = req.provider if req.provider is not None else llm.default_provider()
-        polished, error = llm.polish(result, req.language, provider, question, history=history)
-        result["answer"] = polished
-        result["polished_by"] = provider if not error and provider != "off" else None
-        result["llm_error"] = error
+        from_wiki = wiki.qa_from_wiki()
+        if from_wiki:
+            _wiki_answer(session, result, req.language)
+        else:
+            polished, error = llm.polish(result, req.language, provider, question, history=history)
+            result["answer"] = polished
+            result["polished_by"] = provider if not error and provider != "off" else None
+            result["llm_error"] = error
         result["language"] = req.language
-        if error or provider in ("off", "", None):
+        if not from_wiki and (error or provider in ("off", "", None)):
             # The engine's English is what this visitor reads; say so in their language.
             note = _fallback_note(req.language)
             if note:
@@ -584,11 +597,14 @@ def ask_stream(req: AskRequest, request: Request) -> StreamingResponse:
         guest.release(claim)            # no answer was produced: the allowance is not spent
         raise
     result["answer_engine"] = result["answer"]
+    from_wiki = wiki.qa_from_wiki()
+    if from_wiki:
+        _wiki_answer(session, result, req.language)
     result["language"] = req.language
     # Shown by the app only while the engine's English is what is on screen
     # (narration off, or it failed) — never above the AI's answer.
     note = _fallback_note(req.language)
-    if note:
+    if note and not from_wiki:
         result["fallback_note"] = note
 
     log_ids: list[int] = []
@@ -613,7 +629,7 @@ def ask_stream(req: AskRequest, request: Request) -> StreamingResponse:
         else:
             guest.record_answer(claim, text)
 
-    provider = req.provider if req.provider is not None else llm.default_provider()
+    provider = "off" if from_wiki else (req.provider if req.provider is not None else llm.default_provider())
 
     def events():
         yield f"event: analysis\ndata: {json.dumps(result)}\n\n"

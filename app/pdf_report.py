@@ -40,12 +40,17 @@ dropped into such a directory.
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import json
 import logging
+import math
 import os
+import random
 import re
 import shutil
+import struct
 import tempfile
+import zlib
 from pathlib import Path
 
 try:                                    # typst ships as a stellium dependency
@@ -53,7 +58,7 @@ try:                                    # typst ships as a stellium dependency
 except ImportError:                     # pragma: no cover - defensive
     typst = None                        # type: ignore[assignment]
 
-from . import pdf_i18n, report_text
+from . import pdf_i18n, report_icons, report_text, wealth_plain, wiki
 from .person_name import cover_subject, display_name, scrub_placeholder
 from .chart_service import SIDEREAL_YEAR, VIMSHOTTARI, dms, vimshottari, wheel_svg
 
@@ -381,11 +386,7 @@ def markdown_blocks(text: str) -> list[dict]:
 _PRELUDE = r"""
 #let d = json(sys.inputs.data)
 
-#let INK   = rgb("#1d1c26")
-#let MUTED = rgb("#6b6879")
-#let RULE  = rgb("#d8d3c8")
-#let ACC   = rgb("#8a6a2f")
-#let WASH  = rgb("#faf7f1")
+@@PALETTE@@
 
 #let BODY = @@BODY@@
 #let DISP = @@DISPLAY@@
@@ -546,7 +547,7 @@ _SINGLE_QUESTION_BODY = """
 #counter(page).update(1)
 #set page(paper: "a4", margin: (x: 54pt, top: 64pt, bottom: 58pt), header: running, footer: SAMPLE_FOOT, foreground: SAMPLE_FG)
 
-#let section(title) = block(above: 14pt, below: 6pt, {
+#let section(title) = block(above: 14pt, below: 6pt, sticky: true, {
   text(font: DISP, size: 12pt, fill: ACC, title)
   v(3pt)
   line(length: 100%, stroke: 0.6pt + RULE)
@@ -584,6 +585,24 @@ _SINGLE_QUESTION_BODY = """
   ]
 ]
 
+#if d.at("verdict", default: none) != none [
+  #block(breakable: false)[
+    #section(d.verdict.title)
+    #align(center)[
+      #image("verdict.svg", width: 62%)
+      #v(-4pt)
+      #text(size: 15pt, weight: "semibold", fill: ACC, d.verdict.label)
+      #v(3pt)
+      #text(size: 9pt, fill: MUTED, d.verdict.note)
+    ]
+  ]
+]
+
+#if d.at("brief", default: none) != none [
+  #section(d.texts.brief_title)
+  #blocks(d.brief)
+]
+
 #section(d.texts.houses_title)
 #datatable(d.houses)
 #v(4pt)
@@ -593,6 +612,11 @@ _SINGLE_QUESTION_BODY = """
 #if d.planets.len() > 0 [
   #section(d.texts.planets_title)
   #blocks(d.planets)
+]
+
+#if d.at("actions", default: none) != none [
+  #section(d.texts.actions_title)
+  #blocks(d.actions)
 ]
 
 #if d.career.len() > 0 [
@@ -632,6 +656,228 @@ _SINGLE_QUESTION_BODY = """
 ]
 
 #section(d.texts.about_title)
+#blocks(d.about)
+"""
+
+_WEALTH_BODY = """
+#let orn() = grid(
+  columns: (1fr, auto, 1fr), gutter: 9pt, align: horizon,
+  line(length: 100%, stroke: 0.5pt + RULE), box(circle(radius: 2.6pt, fill: ACC)),
+  line(length: 100%, stroke: 0.5pt + RULE))
+
+#let wsection(title) = block(above: 18pt, below: 10pt, width: 100%, sticky: true, {
+  align(center, text(font: DISP, size: 12.5pt, fill: ACC, title))
+  v(5pt)
+  align(center, block(width: 70%, orn()))
+})
+
+#let wpanel(content) = block(width: 100%, fill: WASH, stroke: 0.5pt + RULE, radius: 6pt, inset: 12pt, breakable: false, content)
+
+#let wcover() = page(margin: (x: 54pt, y: 54pt), header: none, footer: SAMPLE_FOOT, foreground: SAMPLE_FG)[
+  #block(width: 100%, height: 100%, stroke: 0.8pt + ACC, inset: (x: 30pt, y: 40pt), radius: 2pt)[
+    #align(center + horizon)[
+      #text(font: DISP, size: 19pt, weight: "semibold", tracking: 2pt, d.brand)
+      #v(8pt)
+      #block(width: 55%, orn())
+      #v(44pt)
+      #text(font: DISP, size: 28pt, d.title)
+      #v(12pt)
+      #text(size: 13pt, fill: MUTED, d.cover_for)
+      #v(30pt)
+      #block(width: 55%, orn())
+      #v(26pt)
+      #grid(
+        columns: (1fr, 1fr, 1fr), column-gutter: 16pt,
+        ..d.cover.map(r => align(center)[
+          #text(size: 8pt, fill: MUTED, upper(r.at(0)))
+          #v(3pt)
+          #text(size: 10pt, r.at(1))
+        ]))
+      #v(40pt)
+      #text(size: 8.4pt, fill: MUTED, d.footer)
+    ]
+  ]
+]
+
+#let wrunning = context {
+  if counter(page).get().first() > 0 {
+    grid(
+      columns: (1fr, auto), align: (left + horizon, right + horizon), column-gutter: 8pt,
+      text(size: 8.2pt, fill: MUTED, d.title + "  ·  " + d.subject),
+      circle(radius: 11pt, stroke: 0.8pt + ACC,
+        align(center + horizon, text(size: 7pt, weight: "semibold", fill: ACC, d.badge))))
+    v(-2pt)
+    line(length: 100%, stroke: 0.4pt + RULE)
+  }
+}
+
+#let wfooter = context {
+  grid(
+    columns: (1fr, auto),
+    text(size: 8pt, fill: MUTED, d.footer),
+    text(size: 8pt, fill: MUTED)[Page #counter(page).get().first() of #counter(page).final().first()])
+  if SAMPLE != none {
+    v(3pt)
+    SAMPLE_FOOT
+  }
+}
+
+#let card(c) = block(
+  width: 100%, inset: (x: 14pt, y: 12pt), radius: 7pt, stroke: 0.6pt + RULE, fill: WASH,
+  breakable: false, below: 10pt,
+  grid(
+    columns: (1fr, auto), column-gutter: 12pt,
+    [
+      #text(size: 7.8pt, fill: MUTED, weight: "semibold", upper(c.kicker))
+      #v(1pt)
+      #text(size: 12pt, weight: "semibold", c.title)
+      #v(5pt)
+      #blocks(c.body)
+      #blocks(c.watch)
+      #if c.classical.len() > 0 [
+        #text(size: 8.6pt, fill: MUTED)[#blocks(c.classical)]
+      ]
+      #if c.at("score", default: none) != none [
+        #v(3pt)
+        #chip(d.texts.score, c.score)
+      ]
+    ],
+    image("icon_" + c.icon + ".svg", width: 22pt)))
+
+#let wchart(path, label) = block(
+  width: 100%, fill: WASH, stroke: 0.5pt + RULE, radius: 6pt, inset: 10pt, breakable: false,
+  align(center)[
+    #image(path, width: 100%)
+    #v(3pt)
+    #text(size: 8.2pt, fill: MUTED, label)
+  ])
+
+#let wchartrow(a, b, la, lb) = {
+  let cells = ()
+  if a != "" { cells.push(wchart(a, la)) }
+  if b != "" { cells.push(wchart(b, lb)) }
+  if cells.len() > 0 { grid(columns: cells.map(c => 1fr), gutter: 12pt, ..cells) }
+}
+
+#let wbirth() = block(
+  width: 100%, inset: 16pt, radius: 8pt, stroke: 0.6pt + RULE, fill: WASH, breakable: false,
+  {
+    grid(
+      columns: (auto, 1fr), column-gutter: 14pt, align: horizon,
+      circle(radius: 24pt, fill: ACC, align(center + horizon,
+        text(size: 15pt, weight: "semibold", fill: rgb("#1c1932"), d.birth_card.initials))),
+      text(font: DISP, size: 15pt, fill: INK, d.birth_card.name))
+    v(10pt)
+    orn()
+    v(9pt)
+    for r in d.birth_card.rows {
+      grid(
+        columns: (18pt, 104pt, 1fr), column-gutter: 8pt, align: horizon,
+        image("icon_" + r.at(0) + ".svg", width: 14pt),
+        text(size: 9pt, fill: MUTED, r.at(1)),
+        text(size: 10.5pt, r.at(2)))
+      v(6pt)
+    }
+  })
+
+#let wverdict() = block(breakable: false, {
+  wsection(d.verdict.title)
+  align(center)[
+    #box(width: 58%)[
+      #image("verdict.svg", width: 100%)
+      #place(bottom + center, dy: -26pt, text(size: 16pt, weight: "semibold", fill: ACC, d.verdict.label))
+    ]
+    #v(2pt)
+    #text(size: 11pt, weight: "semibold", d.verdict.score)
+    #v(2pt)
+    #text(size: 9pt, fill: MUTED, d.verdict.note)
+  ]
+})
+
+#wcover()
+#counter(page).update(1)
+#set page(paper: "a4", margin: (x: 54pt, top: 64pt, bottom: 58pt), header: wrunning, footer: wfooter, foreground: SAMPLE_FG)
+
+#wsection(d.texts.birth_details)
+#wbirth()
+#v(4pt)
+#blocks(d.scope)
+
+#if d.d1_north != "" or d.d1_south != "" [
+  #block(breakable: false)[
+    #wsection(d.texts.charts_d1)
+    #wchartrow(d.d1_north, d.d1_south, d.texts.north, d.texts.south)
+  ]
+]
+
+#if d.d9_north != "" or d.d9_south != "" [
+  #block(breakable: false)[
+    #wsection(d.texts.charts_d9)
+    #wchartrow(d.d9_north, d.d9_south, d.texts.north, d.texts.south)
+  ]
+]
+
+#wverdict()
+
+#wsection(d.texts.brief_title)
+#wpanel(blocks(d.brief))
+
+#wsection(d.texts.houses_title)
+#datatable(d.houses)
+#wsection(d.texts.houses_read)
+#blocks(d.houses_intro)
+#for c in d.house_cards [
+  #card(c)
+]
+
+#if d.planet_cards.len() > 0 [
+  #wsection(d.texts.planets_title)
+  #for c in d.planet_cards [
+    #card(c)
+  ]
+]
+
+#if d.dasha != none [
+  #wsection(d.texts.dasha_title)
+  #kvtable(d.dasha.summary)
+]
+
+#if d.windows.len() > 0 [
+  #wsection(d.texts.windows_title)
+  #blocks(d.windows_note)
+  #v(4pt)
+  #datatable(d.period_table)
+  #v(4pt)
+  #text(size: 8.6pt, fill: MUTED)[#blocks(d.period_key)]
+  #if d.running.len() > 0 [
+    #v(6pt)
+    #wpanel(blocks(d.running))
+  ]
+  #v(8pt)
+  #for m in d.windows [
+    #block(breakable: false, below: 8pt, grid(
+      columns: (120pt, 1fr), gutter: 12pt,
+      text(weight: "semibold", fill: ACC, size: 9.4pt, m.at(0)),
+      blocks(m.at(1))))
+  ]
+]
+
+#if d.at("actions", default: none) != none [
+  #wsection(d.texts.actions_title)
+  #wpanel(blocks(d.actions))
+]
+
+#if d.yogas.rows.len() > 0 [
+  #wsection(d.texts.yogas_title)
+  #datatable(d.yogas)
+]
+
+#if d.remedies.len() > 0 [
+  #wsection(d.texts.remedies_title)
+  #wpanel(blocks(d.remedies))
+]
+
+#wsection(d.texts.about_title)
 #blocks(d.about)
 """
 
@@ -893,18 +1139,101 @@ _CHART_BODY = """
 """
 
 
+_PALETTE_PAPER = """
+#let INK   = rgb("#1d1c26")
+#let MUTED = rgb("#6b6879")
+#let RULE  = rgb("#d8d3c8")
+#let ACC   = rgb("#8a6a2f")
+#let WASH  = rgb("#faf7f1")
+"""
+
+_PALETTE_NIGHT = """
+#let INK   = rgb("#ece7f5")
+#let MUTED = rgb("#a39dbb")
+#let RULE  = rgb("#3a3552")
+#let ACC   = rgb("#d4af6a")
+#let WASH  = rgb("#1c1932")
+#set page(background: {
+  image("stars.png", width: 100%, height: 100%)
+  place(top + left, dx: 16pt, dy: 16pt,
+    rect(width: 100% - 32pt, height: 100% - 32pt, stroke: 0.6pt + rgb("#d4af6a66")))
+})
+"""
+
+
+@functools.lru_cache(maxsize=1)
+def _starfield_png() -> bytes:
+    """A night-sky backdrop for the night theme, drawn once and cached. Fixed seed, so it is the same every time."""
+    w, h = 595, 842
+    rnd = random.Random(1986)
+    rows = [[0] * (3 * w) for _ in range(h)]
+    for y in range(h):
+        row = rows[y]
+        for x in range(w):
+            haze = max(0.0, 1 - ((x - w * 0.45) ** 2 / (w * 0.7) ** 2 + (y - h * 0.35) ** 2 / (h * 0.6) ** 2))
+            row[3 * x] = int(8 + 22 * haze)
+            row[3 * x + 1] = int(7 + 10 * haze)
+            row[3 * x + 2] = int(13 + 14 * haze)
+    for _ in range(420):
+        x, y = rnd.randrange(w), rnd.randrange(h)
+        k = rnd.uniform(0.25, 1.0)
+        tint = (236, 226, 200) if rnd.random() < 0.7 else (196, 210, 240)
+        for i in range(3):
+            rows[y][3 * x + i] = min(255, int(tint[i] * k))
+        if k > 0.8 and 1 <= x < w - 1 and 1 <= y < h - 1:
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                for i in range(3):
+                    rows[y + dy][3 * (x + dx) + i] = min(255, int(tint[i] * 0.45))
+    raw = b"".join(b"\x00" + bytes(r) for r in rows)
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def _verdict_svg(total: int) -> str:
+    """A three-band gauge (strained, mixed, supportive); the band the score falls in is solid, the others faded."""
+    cx, cy, r = 100, 100, 80
+
+    def pt(deg: float) -> str:
+        return f"{cx + r * math.cos(math.radians(deg)):.2f} {cy - r * math.sin(math.radians(deg)):.2f}"
+
+    bands = ((180, 120, "#b5657a"), (120, 60, "#c9a45c"), (60, 0, "#7fb69a"))
+    which = 0 if total <= -1 else 2 if total >= 3 else 1
+    arcs = "".join(
+        f'<path d="M{pt(a)} A{r} {r} 0 0 1 {pt(b)}" stroke="{c}" stroke-width="12" fill="none" '
+        f'opacity="{1 if i == which else 0.28}"/>'
+        for i, (a, b, c) in enumerate(bands))
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 112">{arcs}</svg>'
+
+
+def _card_data(cards: list[dict]) -> list[dict]:
+    out = []
+    for c in cards:
+        item = dict(c)
+        item["body"] = markdown_blocks(c["body"])
+        item["watch"] = markdown_blocks(f"*{c['watch']}*") if c.get("watch") else []
+        item["classical"] = markdown_blocks("\n\n".join(c["classical"])) if c.get("classical") else []
+        out.append(item)
+    return out
+
+
 def _typst_string_array(values) -> str:
     return "(" + ", ".join(json.dumps(v) for v in values) + ",)"
 
 
-def _template(body: str) -> str:
+def _template(body: str, theme: str = "paper") -> str:
     """The prelude with the font stacks substituted in, then the document body.
 
     Plain `replace` rather than %-formatting or f-strings: the Typst source is
     full of `%` (every `width: 100%`) and `{}` (every code block).
     """
+    palette = _PALETTE_NIGHT if theme == "night" else _PALETTE_PAPER
     return (
         _PRELUDE
+        .replace("@@PALETTE@@", palette)
         .replace("@@BODY@@", _typst_string_array(BODY_FONTS))
         .replace("@@DISPLAY@@", _typst_string_array(DISPLAY_FONTS))
         .replace("@@MONO@@", _typst_string_array(MONO_FONTS))
@@ -912,20 +1241,24 @@ def _template(body: str) -> str:
     )
 
 
-def _compile(body: str, data: dict, files: dict[str, str] | None = None) -> bytes:
+def _compile(body: str, data: dict, files: dict[str, str | bytes] | None = None) -> bytes:
     """Write a throwaway Typst project and compile it to PDF bytes."""
     if typst is None:                   # pragma: no cover - defensive
         raise RuntimeError("The `typst` package is not installed; PDF export is unavailable.")
     root = tempfile.mkdtemp(prefix="astro_pdf_")
     try:
         for name, content in (files or {}).items():
-            with open(os.path.join(root, name), "w", encoding="utf-8") as fh:
-                fh.write(content)
+            if isinstance(content, bytes):
+                with open(os.path.join(root, name), "wb") as fh:
+                    fh.write(content)
+            else:
+                with open(os.path.join(root, name), "w", encoding="utf-8") as fh:
+                    fh.write(content)
         with open(os.path.join(root, "data.json"), "w", encoding="utf-8") as fh:
             json.dump(data, fh, ensure_ascii=False)
         entry = os.path.join(root, "report.typ")
         with open(entry, "w", encoding="utf-8") as fh:
-            fh.write(_template(body))
+            fh.write(_template(body, data.get("theme", "paper")))
         return typst.compile(entry, root=root, font_paths=font_paths(),
                              sys_inputs={"data": "data.json"})
     finally:
@@ -2315,6 +2648,14 @@ _SQ_TEXTS = {
         "houses_title": "Primary Houses for this Topic",
         "houses_read": "What Your Chart Shows in These Houses",
         "planets_title": "The Planets This Topic Turns On",
+        "brief_title": "In Brief",
+        "actions_title": "What To Do With This",
+        "score": "Score",
+        "period_headers": ["Period", "From", "To", "Verdict"],
+        "period_key": ("Each period is a major period (mahadasha) with one of its sub-periods (antardasha) "
+                       "inside it. Verdict: supportive means the sub-period favours money; demanding means it "
+                       "asks for care."),
+        "cover_for": "for {name}",
         "career_title": "Career Significators in Your Chart",
         "dasha_title": "Active Dasha",
         "windows_title": "Timing: Sub-periods Over the Next Three Years",
@@ -2347,6 +2688,13 @@ _SQ_TEXTS = {
         "houses_title": "इस विषय से संबंधित मुख्य भाव",
         "houses_read": "इन भावों में आपकी कुंडली क्या दर्शाती है",
         "planets_title": "इस विषय के प्रमुख ग्रह",
+        "brief_title": "संक्षेप में",
+        "actions_title": "इसका व्यावहारिक उपयोग",
+        "score": "अंक",
+        "period_headers": ["अवधि", "आरंभ", "समाप्ति", "स्थिति"],
+        "period_key": ("हर अवधि एक महादशा है, जिसके भीतर उसकी एक अंतर्दशा चलती है। स्थिति: अनुकूल का अर्थ है "
+                       "कि वह अवधि धन के लिए साथ देती है; कठिन का अर्थ है कि उसमें सावधानी चाहिए।"),
+        "cover_for": "{name} के लिए",
         "career_title": "आपकी कुंडली में करियर कारक",
         "dasha_title": "सक्रिय दशा",
         "windows_title": "समय-चक्र: आगामी तीन वर्षों की अंतर्दशाएँ",
@@ -2435,18 +2783,30 @@ def single_question_pdf(
                  _translate_val(r[4], language)] for r in shown] if hi else shown
     houses_tbl = {"headers": T["houses_headers"], "cols": [0, 0, 0, 0, 1], "rows": shown_hi}
 
-    houses_md = "\n".join(
-        report_text.house_reading(h, houses_rows_en, places, dignities, hi) for h in wanted)
-
+    asc_sign_en = bundle["objects"]["ASC"]["sign"]
+    planet_facts = (delin or {}).get("planets", {})
+    wr = wiki.topic_read(key, asc_sign_en, houses_rows_en, places, planet_facts, hi) \
+        if key in wiki.SCORE_HOUSES else None
     key_list, why = report_text.key_planets(key, houses_rows_en, hi)
-    planet_lines = []
-    for name in key_list:
-        line = report_text.planet_reading(name, places, delin["planets"] if delin else None, hi)
-        if line:
-            planet_lines.append(f"{line}\n  *{why.get(name, '')}*")
-    planets_md = "\n".join(planet_lines)
-    if hi:
-        planets_md = report_text.NOTE_EN_ONLY_HI + "\n\n" + planets_md
+
+    if key == "wealth":
+        house_cards = wealth_plain.house_cards(asc_sign_en, houses_rows_en, places, planet_facts, wr, hi)
+        planet_cards = wealth_plain.planet_cards(key_list, why, places, planet_facts, hi)
+        houses_md = planets_md = ""
+    else:
+        houses_md = "\n".join(
+            report_text.house_reading(h, houses_rows_en, places, dignities, hi) for h in wanted)
+        if key in wiki.SCORE_HOUSES:
+            summary = wiki.topic_summary_md(key, asc_sign_en, houses_rows_en, places, planet_facts, hi)
+            houses_md = summary + "\n\n" + houses_md
+        planet_lines = []
+        for name in key_list:
+            line = report_text.planet_reading(name, places, delin["planets"] if delin else None, hi)
+            if line:
+                planet_lines.append(f"{line}\n  *{why.get(name, '')}*")
+        planets_md = "\n".join(planet_lines)
+        if hi:
+            planets_md = report_text.NOTE_EN_ONLY_HI + "\n\n" + planets_md
     career_md = ""
     if key == "career" and delin and delin.get("career") and not hi:
         career_md = "\n".join(
@@ -2455,16 +2815,32 @@ def single_question_pdf(
 
     dasha = None
     windows: list = []
+    period_rows: list = []
+    running_blocks: list = []
+    running_maha = None
     if getattr(session.birth, "zodiac", "sidereal") == "sidereal":
         dasha, _ = _dasha_block(session, when, language)
         if dasha is not None:
             try:
                 from .astro.delineation import ANTARDASHA_EFFECTS
                 periods = _upcoming_periods(session, when, 365 * 3)
-                rows = report_text.outlook_rows(
-                    periods, ANTARDASHA_EFFECTS, hi, when=when,
-                    key_planets={k: why[k] for k in key_list}, key_label=T["marked"])
-                windows = [[lbl, markdown_blocks(md)] for lbl, md in rows]
+                running_maha = wiki.running_mahadasha(periods, when)
+                if key == "wealth":
+                    period_rows = wealth_plain.window_rows(periods, when, {k: why[k] for k in key_list}, hi)
+                    windows = [[r["name"], markdown_blocks(r["text"])] for r in period_rows]
+                    run_md = wealth_plain.running_md(running_maha, planet_facts, hi)
+                    classical = wiki.running_dasha_md(running_maha, planet_facts, hi)
+                    if run_md and classical:
+                        run_md = run_md + "\n\n" + classical
+                    running_blocks = markdown_blocks(run_md) if run_md else []
+                else:
+                    rows = report_text.outlook_rows(
+                        periods, ANTARDASHA_EFFECTS, hi, when=when,
+                        key_planets={k: why[k] for k in key_list}, key_label=T["marked"])
+                    run_md = wiki.running_dasha_md(running_maha, planet_facts, hi)
+                    windows = [[lbl, markdown_blocks(md)] for lbl, md in rows]
+                    if run_md:
+                        windows.insert(0, ["चल रही महादशा" if hi else "Running mahadasha", markdown_blocks(run_md)])
             except Exception as exc:
                 log.warning("single report: sub-period windows unavailable: %s", exc)
     if dasha is None:
@@ -2528,7 +2904,41 @@ def single_question_pdf(
         "texts": T,
         "sample": _sample_block(sample, language),
     }
-    return _compile(_SINGLE_QUESTION_BODY, data, files)
+    if key == "wealth":
+        files = {**files, **report_icons.icon_files(), "stars.png": _starfield_png(),
+                 "verdict.svg": _verdict_svg(wr["total"])}
+        name_txt = display_name(meta) or ""
+        data.update({
+            "theme": "night",
+            "badge": "".join(w[0] for w in brand.split()[:2]).upper(),
+            "cover_for": T["cover_for"].format(name=data["subject"]),
+            "birth_card": {
+                "initials": "".join(w[0] for w in name_txt.split()[:2]).upper() or "·",
+                "name": name_txt or data["subject"],
+                "rows": [["calendar", T["when"], meta.get("local_time", "—")],
+                         ["pin", T["place"], meta.get("place", "—")],
+                         ["ascend", T["lagna"], asc_sign],
+                         ["moon", T["moon"], moon_sign]],
+            },
+            "house_cards": _card_data(house_cards),
+            "houses_intro": markdown_blocks(wealth_plain.houses_intro(hi)),
+            "planet_cards": _card_data(planet_cards),
+            "brief": markdown_blocks(wealth_plain.brief_md(wr, places, planet_facts, running_maha, hi)),
+            "actions": markdown_blocks(wealth_plain.actions_md(wr, hi)),
+            "running": running_blocks,
+            "period_key": markdown_blocks(T["period_key"]),
+            "period_table": {"headers": T["period_headers"], "cols": [1, 0, 0, 0],
+                             "rows": [[r["name"], r["from"], r["to"], r["verdict"]] for r in period_rows]},
+            "verdict": {
+                "title": wiki.TOPIC_LABEL[key][1 if hi else 0],
+                "label": wr["verdict"] if hi else wr["verdict"].capitalize(),
+                "score": f"अंक {wr['total']}" if hi else f"Score {wr['total']}",
+                "note": ("पैमाना: -1 या कम दबाव में · 0 से 2 मिश्रित · 3 या अधिक अनुकूल।" if hi
+                         else "Scale: -1 or lower strained · 0 to 2 mixed · 3 or higher supportive."),
+            },
+        })
+    body = _WEALTH_BODY if key == "wealth" else _SINGLE_QUESTION_BODY
+    return _compile(body, data, files)
 
 
 SAMPLE_TEXTS = {
