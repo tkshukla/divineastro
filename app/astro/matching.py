@@ -626,7 +626,7 @@ def _bhakoot(groom: dict, bride: dict, lang: str = "en") -> dict:
         elif _mutually_friendly(gl, bl):
             cancelled = True
             reason = (f"राशि स्वामी {PLANET_HI.get(gl, gl)} एवं {PLANET_HI.get(bl, bl)} परस्पर नैसर्गिक मित्र हैं" if lang == "hi"
-                      else f"the rashi lords {gl} and {bl} are mutual natural friends")
+                      else f"the Moon-sign rulers {gl} and {bl} are natural friends")
 
     score = 7.0 if cancelled else raw
     if lang == "hi":

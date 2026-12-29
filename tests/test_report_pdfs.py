@@ -160,16 +160,16 @@ class ReportPdfs(unittest.TestCase):
         for lang in LANGS:
             with self.subTest(lang=lang):
                 d = self.get("life_book", lang).data
-                self.assertTrue(d["houses_detailed"], "house readings vanished")
-                self.assertTrue(d["planets_detailed"], "planet readings vanished")
+                self.assertTrue(d["house_cards"], "house readings vanished")
+                self.assertTrue(d["planet_cards"], "planet readings vanished")
                 self.assertTrue(d["remedies_detailed"], "yogas and remedies vanished")
                 self.assertEqual(len(d["varshphal"]), 2, "next-12-months sub-periods missing")
                 self.assertIsNotNone(d["dasha"])
                 self.assertTrue(d["ashtakavarga"]["rows"])
                 self.assertEqual(d["omitted"], [], "nothing should be omitted for a sidereal chart")
-                text = " ".join(_strings(d["houses_detailed"]))
+                text = " ".join(_strings(d["house_cards"]))
                 self.assertIn("Jupiter" if lang == "en" else "बृहस्पति", text)
-                note = " ".join(_strings(d["houses_detailed"]))
+                note = " ".join(_strings(d["houses_intro"]))
                 self.assertTrue("rule engine" in note or "नियम-आधारित" in note,
                                 "the page must say the text is the engine's, not a model's")
 
@@ -179,7 +179,7 @@ class ReportPdfs(unittest.TestCase):
         with mock.patch("anthropic.Anthropic", side_effect=AssertionError("a model was called")):
             out = _build("life_book", self.session, "en")
         self.assertGreaterEqual(out.pages, MIN_PAGES["life_book"])
-        self.assertIn("rule engine", " ".join(_strings(out.data["houses_detailed"])))
+        self.assertIn("rule engine", " ".join(_strings(out.data["houses_intro"])))
 
     def test_topic_reports_show_their_own_houses(self):
         first = {"sq_career": "10", "sq_marriage_timing": "7", "sq_wealth_business": "2"}
@@ -214,7 +214,7 @@ class ReportPdfs(unittest.TestCase):
         with mock.patch.object(llm, "default_provider", lambda: "anthropic"), \
                 mock.patch("anthropic.Anthropic", side_effect=RuntimeError("provider down")):
             out = _build("life_book", self.session, "en")
-        flat = " ".join(_strings(out.data["houses_detailed"]))
+        flat = " ".join(_strings(out.data["houses_intro"]))
         self.assertIn("rule engine", flat)
         self.assertEqual(len(out.data["varshphal"]), 2)
 

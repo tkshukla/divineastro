@@ -267,20 +267,20 @@ def part4_content() -> None:
     with patch:
         pdf = milan_report.milan_report_pdf(pair, language="en", today=today)
     data, files = seen[0]
-    rows = data["koota_table"]["rows"]
+    kc = data["kootas"]
     check("eight kootas, in the engine's order with its labels",
-          [r[0] for r in rows] == [k["label"] for k in want["ashtakoot"]["kootas"]] and len(rows) == 8)
+          [c["title"].split(" — ")[-1] for c in kc] == [k["label"] for k in want["ashtakoot"]["kootas"]] and len(kc) == 8)
     check("each koota's points are the engine's",
-          [r[3] for r in rows] == [f"{k['score']:g} / {k['max']:g}" for k in want["ashtakoot"]["kootas"]])
+          [c["score"] for c in kc] == [f"{k['score']:g} / {k['max']:g}" for k in want["ashtakoot"]["kootas"]])
     check("each koota explained: what it measures + the engine's own note",
-          all(any(k["note"] in s for s in strings(blk)) for k, (_, blk) in zip(want["ashtakoot"]["kootas"], data["kootas"])))
+          all(k["note"] in " ".join(strings(c)) for k, c in zip(want["ashtakoot"]["kootas"], kc)))
     check("the total is the engine's", data["total"] == f"{want['ashtakoot']['total']:g} / 36")
-    mangal = " ".join(strings(data["mangal"]))
+    mangal = " ".join(strings(data["mangal_cards"]))
     check("Manglik for both and the pair verdict",
           "Ravi" in mangal and "Asha" in mangal and want["mangal"]["pair"]["note"] in mangal)
     check("the planetary table: six rows for both charts", len(data["planets"]["rows"]) == 6
           and all(len(r) == 3 for r in data["planets"]["rows"]))
-    check("both D1 drawings embedded", sorted(files) == ["bride_d1.svg", "groom_d1.svg"])
+    check("both D1 drawings embedded", sorted(n for n in files if n.endswith("_d1.svg")) == ["bride_d1.svg", "groom_d1.svg"])
     wd = data["wedding"]["rows"]
     check("15 months of wedding dates", len(wd) == milan_report.WEDDING_MONTHS, str(len(wd)))
     yd = muhurat_pages._year_data("vivah", 2026)
@@ -297,8 +297,8 @@ def part4_content() -> None:
         milan_report.milan_report_pdf(no_time, language="en", today=today)
     data = seen[0][0]
     check("a birth time missing: no lagna-based lines or drawing for that chart, and it says so",
-          sorted(seen[0][1]) == ["groom_d1.svg"] and data["planets"]["rows"][0][2] == "—"
-          and "noon was used" in " ".join(strings(data["mangal"])))
+          [n for n in seen[0][1] if n.endswith("_d1.svg")] == ["groom_d1.svg"]
+          and data["planets"]["rows"][0][2] == "—" and "noon was used" in " ".join(strings(data["mangal_note"])))
     if pdf_report.devanagari_font():
         seen, patch = spy_compile()
         with patch:

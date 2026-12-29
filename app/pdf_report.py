@@ -542,7 +542,7 @@ _REMEDIES_BODY = """
 #blocks(d.guidance)
 """
 
-_WEALTH_BODY = """
+_CARD_KIT = """
 #let orn() = grid(
   columns: (1fr, auto, 1fr), gutter: 9pt, align: horizon,
   line(length: 100%, stroke: 0.5pt + RULE), box(circle(radius: 2.6pt, fill: ACC)),
@@ -642,18 +642,18 @@ _WEALTH_BODY = """
   if cells.len() > 0 { grid(columns: cells.map(c => 1fr), gutter: 12pt, ..cells) }
 }
 
-#let wbirth() = block(
+#let wbirth(bc) = block(
   width: 100%, inset: 16pt, radius: 8pt, stroke: 0.6pt + RULE, fill: WASH, breakable: false,
   {
     grid(
       columns: (auto, 1fr), column-gutter: 14pt, align: horizon,
       circle(radius: 24pt, fill: ACC, align(center + horizon,
-        text(size: 15pt, weight: "semibold", fill: rgb("#1c1932"), d.birth_card.initials))),
-      text(font: DISP, size: 15pt, fill: INK, d.birth_card.name))
+        text(size: 15pt, weight: "semibold", fill: rgb("#1c1932"), bc.initials))),
+      text(font: DISP, size: 15pt, fill: INK, bc.name))
     v(10pt)
     orn()
     v(9pt)
-    for r in d.birth_card.rows {
+    for r in bc.rows {
       grid(
         columns: (18pt, 104pt, 1fr), column-gutter: 8pt, align: horizon,
         image("icon_" + r.at(0) + ".svg", width: 14pt),
@@ -663,6 +663,9 @@ _WEALTH_BODY = """
     }
   })
 
+"""
+
+_WEALTH_BODY = _CARD_KIT + """
 #let wverdict() = block(breakable: false, {
   wsection(d.verdict.title)
   align(center)[
@@ -682,7 +685,7 @@ _WEALTH_BODY = """
 #set page(paper: "a4", margin: (x: 54pt, top: 64pt, bottom: 58pt), header: wrunning, footer: wfooter, foreground: SAMPLE_FG)
 
 #wsection(d.texts.birth_details)
-#wbirth()
+#wbirth(d.birth_card)
 #v(4pt)
 #blocks(d.scope)
 
@@ -764,104 +767,95 @@ _WEALTH_BODY = """
 #blocks(d.about)
 """
 
-_LIFE_BOOK_BODY = """
-#cover(d.subject)
+_LIFE_BOOK_BODY = _CARD_KIT + """
+#let wlong(content) = block(width: 100%, fill: WASH, stroke: 0.5pt + RULE, radius: 6pt, inset: 12pt, content)
+
+#wcover()
 #counter(page).update(1)
-#set page(paper: "a4", margin: (x: 52pt, top: 60pt, bottom: 56pt), header: running, footer: SAMPLE_FOOT, foreground: SAMPLE_FG)
+#set page(paper: "a4", margin: (x: 54pt, top: 64pt, bottom: 58pt), header: wrunning, footer: wfooter, foreground: SAMPLE_FG)
 
-#let section(title) = block(above: 16pt, below: 8pt, {
-  text(font: DISP, size: 13pt, fill: ACC, title)
-  v(3pt)
-  line(length: 100%, stroke: 0.7pt + RULE)
-})
+#wsection(d.texts.birth_details)
+#wbirth(d.birth_card)
 
-#let vedic(path, label) = align(center)[
-  #image(path, width: 100%)
-  #v(3pt)
-  #text(size: 8.2pt, fill: MUTED, label)
+#if d.d1_north != "" or d.d1_south != "" [
+  #block(breakable: false)[
+    #wsection(d.texts.d1_title)
+    #wchartrow(d.d1_north, d.d1_south, d.texts.north_indian, d.texts.south_indian)
+  ]
 ]
 
-#section(d.texts.birth_details)
-#kvtable(d.birth)
+#if d.d9_north != "" or d.d9_south != "" [
+  #block(breakable: false)[
+    #wsection(d.texts.d9_title)
+    #wchartrow(d.d9_north, d.d9_south, d.texts.north_indian, d.texts.south_indian)
+  ]
+]
 
-#if d.d1_north != "" or d.d1_south != "" {
-  block(breakable: false, {
-    section(d.texts.d1_title)
-    let cells = ()
-    if d.d1_north != "" { cells.push(vedic(d.d1_north, d.texts.north_indian)) }
-    if d.d1_south != "" { cells.push(vedic(d.d1_south, d.texts.south_indian)) }
-    grid(columns: cells.map(c => 1fr), gutter: 14pt, ..cells)
-  })
-}
-
-#if d.d9_north != "" or d.d9_south != "" {
-  block(breakable: false, {
-    section(d.texts.d9_title)
-    let cells = ()
-    if d.d9_north != "" { cells.push(vedic(d.d9_north, d.texts.north_indian)) }
-    if d.d9_south != "" { cells.push(vedic(d.d9_south, d.texts.south_indian)) }
-    grid(columns: cells.map(c => 1fr), gutter: 14pt, ..cells)
-  })
-}
-
-#section(d.texts.planetary_positions)
+#wsection(d.texts.planetary_positions)
 #datatable(d.positions)
 
-#section(d.texts.houses)
+#wsection(d.texts.houses)
 #datatable(d.houses)
 
 #if d.aspects.rows.len() > 0 [
-  #section(d.texts.aspects)
+  #wsection(d.texts.aspects)
   #datatable(d.aspects)
 ]
 
 #if d.ashtakavarga.rows.len() > 0 [
-  #section(d.texts.ashtakavarga_title)
+  #wsection(d.texts.ashtakavarga_title)
   #datatable(d.ashtakavarga)
+  #if d.ashtakavarga_note != "" [
+    #v(4pt)
+    #text(size: 8.8pt, fill: MUTED, style: "italic", d.ashtakavarga_note)
+  ]
 ]
 
-#if d.ashtakavarga_note != "" [
-  #v(4pt)
-  #text(size: 9.2pt, fill: MUTED, style: "italic", d.ashtakavarga_note)
-]
-
-#section(d.texts.vargas_title)
+#wsection(d.texts.vargas_title)
 #datatable(d.vargas)
 
-#section(d.texts.yogas_title)
+#wsection(d.texts.yogas_title)
 #datatable(d.yogas)
 
 #if d.dasha != none [
-  #section(d.texts.dasha)
+  #wsection(d.texts.dasha)
   #kvtable(d.dasha.summary)
   #v(8pt)
   #datatable(d.dasha.table)
-
-  #v(8pt)
-  #section(d.texts.antardasha_title)
+  #wsection(d.texts.antardasha_title)
   #datatable(d.dasha.antardasha)
 ]
 
-#if d.houses_detailed.len() > 0 [
-  #section(d.texts.houses_detailed_title)
-  #blocks(d.houses_detailed)
+#if d.house_cards.len() > 0 or d.houses_detailed.len() > 0 [
+  #wsection(d.texts.houses_detailed_title)
+  #blocks(d.houses_intro)
+  #for c in d.house_cards [
+    #card(c)
+  ]
+  #if d.houses_detailed.len() > 0 [
+    #wlong(blocks(d.houses_detailed))
+  ]
 ]
 
-#if d.planets_detailed.len() > 0 [
-  #section(d.texts.planets_detailed_title)
-  #blocks(d.planets_detailed)
+#if d.planet_cards.len() > 0 or d.planets_detailed.len() > 0 [
+  #wsection(d.texts.planets_detailed_title)
+  #blocks(d.planets_intro)
+  #for c in d.planet_cards [
+    #card(c)
+  ]
+  #if d.planets_detailed.len() > 0 [
+    #wlong(blocks(d.planets_detailed))
+  ]
 ]
 
 #if d.varshphal.len() > 0 [
-  #section(d.varshphal_title)
-  #grid(
-    columns: (auto, 1fr),
-    gutter: 12pt,
-    ..d.varshphal.map(m => (
-      text(weight: "bold", fill: ACC, m.at(0)),
-      blocks(m.at(1))
-    )).flatten()
-  )
+  #wsection(d.varshphal_title)
+  #for m in d.varshphal [
+    #block(breakable: false, below: 8pt, grid(
+      columns: (120pt, 1fr), gutter: 12pt,
+      text(weight: "semibold", fill: ACC, size: 9.4pt, m.at(0)),
+      blocks(m.at(1))))
+  ]
 ]
 
 #if d.upcoming.len() > 0 [
@@ -870,18 +864,18 @@ _LIFE_BOOK_BODY = """
 ]
 
 #if d.house_summary.len() > 0 [
-  #section(d.texts.house_summary_title)
-  #blocks(d.house_summary)
+  #wsection(d.texts.house_summary_title)
+  #wlong(blocks(d.house_summary))
 ]
 
 #if d.remedies_detailed.len() > 0 [
-  #section(d.texts.remedies_detailed_title)
-  #blocks(d.remedies_detailed)
+  #wsection(d.texts.remedies_detailed_title)
+  #wlong(blocks(d.remedies_detailed))
 ]
 
 #if d.omitted.len() > 0 [
-  #section(d.texts.omitted_title)
-  #blocks(d.omitted)
+  #wsection(d.texts.omitted_title)
+  #wlong(blocks(d.omitted))
 ]
 """
 
@@ -1843,6 +1837,45 @@ _STATUS_HI = {
     "applying": "प्रवेशी (बनती हुई)", "separating": "निर्गामी (टूटती हुई)",
 }
 
+# English table cells and headers for the Life Book: the engine's Vedic and
+# Western shorthand is replaced with the words a reader would use.
+_PLAIN_EN = {
+    "angular": "angular (strong)", "succedent": "succedent (steady)", "cadent": "cadent (weak)",
+    "ruler": "own sign", "domicile": "own sign", "own": "own sign",
+    "exalted": "exalted", "exaltation": "exalted", "exaltation_degree": "exalted degree",
+    "exaltation_exact": "peak of exaltation", "detriment": "enemy's sign", "inimical": "enemy's sign",
+    "fall": "debilitated", "debilitated": "debilitated",
+    "friendly": "friend's sign", "neutral": "neutral sign", "moolatrikona": "moolatrikona (strongest)",
+    "triplicity": "element strength", "triplicity_ruler": "element ruler",
+    "term": "sign-part ruler", "face": "decan ruler", "decan": "decan ruler",
+    "peregrine": "no dignity", "participating_ruler": "co-ruler",
+    "retrograde": "retrograde", "direct": "direct", "combust": "combust (too near the Sun)",
+    "applying": "getting closer", "separating": "moving apart",
+    "past": "past", "current": "running now", "ahead": "upcoming",
+    "conjunction": "Conjunction", "opposition": "Opposition (180°)", "square": "Square (90°)",
+    "trine": "Trine (120°)", "sextile": "Sextile (60°)",
+}
+
+_PLAIN_HEADER_EN = {
+    "Body": "Planet", "Placement": "Position", "Dignity": "Strength", "Motion": "Trend",
+    "Orb": "How close (degrees)", "Sign on cusp": "Sign at start", "Cusp": "Start of house",
+    "Ruler": "Ruler", "Occupants": "Planets inside", "Mahadasha": "Major period",
+    "Antardasha": "Sub-period", "Yoga Name": "Yoga", "Category": "Type",
+    "Effect / Description": "What it means",
+}
+
+
+def _plain_en_cell(value):
+    if not isinstance(value, str) or value.strip() in ("", "\u2014"):
+        return value
+    return ", ".join(_PLAIN_EN.get(part.strip().lower(), part.strip()) for part in value.split(","))
+
+
+def _plain_en_table(tbl: dict) -> dict:
+    tbl["headers"] = [_PLAIN_HEADER_EN.get(h, h) for h in tbl["headers"]]
+    tbl["rows"] = [[_plain_en_cell(c) for c in row] for row in tbl["rows"]]
+    return tbl
+
 _NAKSHATRAS_HI = {
     "Ashwini": "अश्विनी", "Bharani": "भरणी", "Krittika": "कृत्तिका",
     "Rohini": "रोहिणी", "Mrigashira": "मृगशिरा", "Ardra": "आर्द्रा",
@@ -1985,29 +2018,32 @@ _LOCALIZED_TEXTS = {
         "d9_title": "Navamsa Chart (D9)",
         "north_indian": "North Indian Style",
         "south_indian": "South Indian Style",
-        "planetary_positions": "Planetary Positions",
-        "houses": "House Placements",
-        "aspects": "Major Aspects",
-        "dasha": "Vimshottari Dasha",
-        "varshphal_title": "Yearly Varshphal Forecast",
+        "planetary_positions": "Where each planet sits",
+        "houses": "The twelve houses at a glance",
+        "aspects": "Major links between planets (aspects)",
+        "dasha": "Life-period timeline (Vimshottari Dasha)",
+        "varshphal_title": "The year ahead (Varshphal)",
         "upcoming_title": "Upcoming Key Periods",
-        "house_summary_title": "House-wise Summary",
-        "vargas_title": "Divisional Placements Table",
-        "ashtakavarga_title": "Sarvashtakavarga Matrix (337 Bindus)",
-        "yogas_title": "Formed Yogas Analysis",
-        "antardasha_title": "Antardashas of Active Mahadasha",
-        "houses_detailed_title": "Detailed House Analysis",
-        "planets_detailed_title": "Planetary Placement Interpretations",
-        "remedies_detailed_title": "Spiritual Guidelines & Remedies",
-        "outlook_title": "The Next Twelve Months: Dasha Sub-periods",
-        "outlook_note": "These are the Vimshottari sub-periods (antardashas) running over the next twelve months, computed from your birth data, with the classical result for each. They are not a month-by-month prediction.",
+        "house_summary_title": "House-by-house summary",
+        "vargas_title": "Divisional charts at a glance",
+        "ashtakavarga_title": "Strength points by sign (337 in all)",
+        "yogas_title": "Special combinations (yogas) in your chart",
+        "antardasha_title": "Sub-periods of your current major period",
+        "houses_detailed_title": "Each house, explained",
+        "planets_detailed_title": "Each planet, explained",
+        "remedies_detailed_title": "Remedies and guidance",
+        "outlook_title": "The next twelve months",
+        "outlook_note": "These are the sub-periods of your life-period timeline that fall in the next twelve months, worked out from your birth details. Each one shows what the tradition expects in that period. It is not a month-by-month forecast.",
         "omitted_title": "About This Edition",
         "omit_chart": "A chart drawing could not be generated for this copy",
-        "omit_dasha": "The Vimshottari dasha tables could not be generated for this copy.",
-        "omit_dasha_tropical": "Dasha tables are computed for sidereal charts only; this chart is tropical, so they are left out.",
+        "omit_dasha": "The life-period tables could not be made for this copy.",
+        "omit_dasha_tropical": "Life-period tables are made only for sidereal charts. This chart is tropical, so they are left out.",
         "omit_ashtakavarga": "The Ashtakavarga table could not be generated for this copy.",
-        "omit_delineation": "The classical placement texts are not available for this chart, so the planet readings list placements only.",
+        "omit_delineation": "The classical readings are not available for this chart, so the planet section lists positions only.",
         "omit_outlook": "The twelve-month section could not be generated for this copy.",
+        "cover_for": "Prepared for {name}",
+        "lagna": "Lagna (Ascendant)",
+        "moon": "Moon sign",
     },
     "hi": {
         "title": "जन्म कुंडली विवरण",
@@ -2043,6 +2079,9 @@ _LOCALIZED_TEXTS = {
         "omit_ashtakavarga": "अष्टकवर्ग सारणी इस प्रति में नहीं बन सकी।",
         "omit_delineation": "इस कुंडली के लिए ग्रहों का शास्त्रीय फल-पाठ उपलब्ध नहीं है, इसलिए ग्रह फल में केवल स्थितियाँ दी गई हैं।",
         "omit_outlook": "आगामी बारह महीनों का खंड इस प्रति में नहीं बन सका।",
+        "cover_for": "{name} के लिए",
+        "lagna": "लग्न राशि",
+        "moon": "चंद्र राशि",
     }
 }
 
@@ -2855,7 +2894,7 @@ def _dasha_block(session, when: dt.datetime, language: str):
             return f"{lord}  {start} – {end}"
 
         nak = summary["nakshatra"]
-        nak_label = f"{_NAKSHATRAS_HI.get(nak, nak)} (पाद {summary['pada']})" if hi else f"{nak} (pada {summary['pada']})"
+        nak_label = f"{_NAKSHATRAS_HI.get(nak, nak)} (पाद {summary['pada']})" if hi else f"{nak} (quarter {summary['pada']})"
 
         yogini_summary_rows: list[list[str]] = []
         try:
@@ -2873,8 +2912,8 @@ def _dasha_block(session, when: dt.datetime, language: str):
                 return f"{name} — {graha}  {start} – {end}"
 
             yogini_summary_rows = [
-                ["Yogini Dasha" if not hi else "योगिनी दशा", _yperiod(yd.get("mahadasha"))],
-                ["Yogini Antardasha" if not hi else "योगिनी अंतर्दशा", _yperiod(yd.get("antardasha"))],
+                ["Yogini major period" if not hi else "योगिनी दशा", _yperiod(yd.get("mahadasha"))],
+                ["Yogini sub-period" if not hi else "योगिनी अंतर्दशा", _yperiod(yd.get("antardasha"))],
             ]
         except Exception as exc:
             logging.getLogger(__name__).info("yogini dasha unavailable: %s", exc)
@@ -2882,9 +2921,9 @@ def _dasha_block(session, when: dt.datetime, language: str):
         dasha = {
             "summary": [
                 ["Moon" if not hi else "चंद्रमा", summary["moon_position"]],
-                ["Nakshatra" if not hi else "नक्षत्र", nak_label],
-                ["Mahadasha" if not hi else "वर्तमान महादशा", _period(maha)],
-                ["Antardasha" if not hi else "वर्तमान अंतर्दशा", _period(antar)],
+                ["Birth star (Nakshatra)" if not hi else "नक्षत्र", nak_label],
+                ["Current major period (Mahadasha)" if not hi else "वर्तमान महादशा", _period(maha)],
+                ["Current sub-period (Antardasha)" if not hi else "वर्तमान अंतर्दशा", _period(antar)],
                 *yogini_summary_rows,
                 ["As of" if not hi else "तिथि के अनुसार", when.strftime("%d %B %Y")],
             ],
@@ -2982,7 +3021,7 @@ def life_book_pdf(
     if delin is None:
         omitted.append(texts["omit_delineation"])
     places = report_text.planet_places(pos_table["rows"])
-    dignities = ({n: p["dignity"]["state"].replace("_", " ") for n, p in delin["planets"].items()}
+    dignities = ({n: report_text.plain_dignity(p["dignity"]["state"]) for n, p in delin["planets"].items()}
                  if delin else {})
 
     analysis_input = {
@@ -3020,23 +3059,37 @@ def life_book_pdf(
         for tbl in (pos_table, houses_table, aspects_table, vargas_table):
             tbl["headers"] = [_translate_val(h, language) for h in tbl["headers"]]
             tbl["rows"] = [[_translate_val(cell, language) for cell in row] for row in tbl["rows"]]
+    else:
+        for tbl in (pos_table, houses_table, aspects_table, vargas_table, av_table, yogas_table):
+            _plain_en_table(tbl)
+        if dasha:
+            _plain_en_table(dasha["table"])
+            _plain_en_table(dasha["antardasha"])
 
     # --- the readings: the model when it answered, the rule engine otherwise ---
+    note = report_text.NOTE_ENGINE_HI if hi else report_text.NOTE_ENGINE_EN
+    houses_intro = planets_intro = ""
+    house_cards: list[dict] = []
+    planet_cards: list[dict] = []
+    houses_md = planets_md = remedies_md = ""
     if model_interp:
         houses_md = interpretations["houses_detailed"]
         planets_md = interpretations["planets_detailed"]
         remedies_md = interpretations["yogas_remedies_detailed"]
     else:
-        note = report_text.NOTE_ENGINE_HI if hi else report_text.NOTE_ENGINE_EN
-        extra = ("\n\n" + report_text.NOTE_EN_ONLY_HI) if hi else ""
-        houses_md = note + "\n\n" + report_text.houses_section(houses_rows_en, places, dignities, hi)
-        planets_md = (note + extra + "\n\n"
-                      + report_text.planets_section(places, delin["planets"] if delin else None, hi))
-        remedies_md = note + "\n\n" + report_text.yogas_remedies_section(yoga_rows, rem, hi)
+        houses_intro = note
+        house_cards = report_text.house_cards(houses_rows_en, places, dignities, hi)
+        planet_cards = report_text.planet_cards(places, delin["planets"] if delin else None, hi)
+        if hi:
+            planets_intro = report_text.NOTE_EN_ONLY_HI
         if delin and delin.get("conjunctions") and not hi:
-            planets_md += "\n\n### Conjunctions\n" + "\n".join(
-                f"* **{' + '.join(c['planets'])} in {c['sign']}**: {report_text._sentence(c['note'])}"
-                for c in delin["conjunctions"])
+            planet_cards += [{
+                "kicker": "Conjunction",
+                "title": f"{' + '.join(c['planets'])} in {c['sign']}",
+                "body": report_text._sentence(c["note"]),
+                "icon": "star",
+            } for c in delin["conjunctions"]]
+        remedies_md = report_text.yogas_remedies_section(yoga_rows, rem, hi)
 
     # --- the 12 months ahead ---------------------------------------------------
     varshphal_title = texts["varshphal_title"]
@@ -3058,11 +3111,17 @@ def life_book_pdf(
     if not varshphal:
         omitted.append(texts["omit_outlook"])
 
+    subject = cover_subject(meta, language)
+    name_txt = display_name(meta) or ""
+    files = {**files, **report_icons.icon_files(), "stars.png": _starfield_png()}
     data = {
         "brand": brand,
         "title": "Vedic Life Horoscope Book" if not hi else "सम्पूर्ण वैदिक जीवन कुंडली महाग्रन्थ",
-        "subject": cover_subject(meta, language),
+        "subject": subject,
+        "cover_for": texts["cover_for"].format(name=subject),
+        "badge": "".join(w[0] for w in brand.split()[:2]).upper(),
         "lang": language,
+        "theme": "night",
         "cover": [
             [texts["born"], meta["local_time"]],
             [texts["at"], meta["place"]],
@@ -3070,13 +3129,16 @@ def life_book_pdf(
             [texts["generated"], dt.datetime.now().strftime("%d %B %Y")],
         ],
         "footer": f"{brand} · {site}",
-        "birth": [
-            [texts["born"], meta["local_time"]],
-            [texts["at"], meta["place"]],
-            [texts["system"], _translate_val(f"{birth.zodiac} / {birth.ayanamsa} / {birth.house_system}", language)],
-            ["Lagna (Ascendant)" if not hi else "लग्न राशि", _translate_val(bundle["objects"]["ASC"]["sign"], language)],
-            ["Moon Sign" if not hi else "चंद्र राशि", _translate_val(bundle["objects"].get("Moon", {}).get("sign", "—"), language)],
-        ],
+        "birth_card": {
+            "initials": "".join(w[0] for w in name_txt.split()[:2]).upper() or "·",
+            "name": name_txt or subject,
+            "rows": [
+                ["calendar", texts["born"], meta["local_time"]],
+                ["pin", texts["at"], meta["place"]],
+                ["ascend", texts["lagna"], _translate_val(bundle["objects"]["ASC"]["sign"], language)],
+                ["moon", texts["moon"], _translate_val(bundle["objects"].get("Moon", {}).get("sign", "—"), language)],
+            ],
+        },
         "d1_north": "d1_north.svg" if "d1_north.svg" in files else "",
         "d1_south": "d1_south.svg" if "d1_south.svg" in files else "",
         "d9_north": "d9_north.svg" if "d9_north.svg" in files else "",
@@ -3089,7 +3151,11 @@ def life_book_pdf(
         "vargas": vargas_table,
         "yogas": yogas_table,
         "dasha": dasha,
+        "house_cards": _card_data(house_cards),
+        "houses_intro": markdown_blocks(houses_intro),
         "houses_detailed": markdown_blocks(houses_md),
+        "planet_cards": _card_data(planet_cards),
+        "planets_intro": markdown_blocks(planets_intro),
         "planets_detailed": markdown_blocks(planets_md),
         "varshphal": varshphal,
         "varshphal_title": varshphal_title,

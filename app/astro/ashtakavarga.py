@@ -224,12 +224,12 @@ def calculate_ashtakavarga(session: Any, lang: str = "en") -> dict[str, Any]:
         )
     else:
         finance_note = (
-            f"11th house of gains has {h11_bindus} bindus vs 12th house of expenses with {h12_bindus} bindus. "
+            f"The 11th house of gains has {h11_bindus} points, and the 12th house of expenses has {h12_bindus}. "
             + ("Indicates strong wealth accumulation and income over expenses." if financial_promising else "Suggests disciplined budget management is recommended.")
         )
 
     # Formatted matrix for UI table
-    matrix_headers = ["Sign", "Sun", "Moon", "Mars", "Mer", "Jup", "Ven", "Sat", "SAV"] if not hi else [
+    matrix_headers = ["Sign", "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Total"] if not hi else [
         "राशि", "सूर्य", "चंद्र", "मंगल", "बुध", "गुरु", "शुक्र", "शनि", "कुल योग"
     ]
 

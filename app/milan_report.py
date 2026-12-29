@@ -37,7 +37,7 @@ import json
 import logging
 import threading
 
-from . import i18n, pdf_report
+from . import i18n, pdf_report, report_icons
 from .astro import matching
 from .chart_service import DOMICILE, SIGNS, BirthData, build
 
@@ -156,118 +156,140 @@ TEXTS = {
     "en": {
         "title": "Detailed Kundali Milan Report",
         "groom": "Groom", "bride": "Bride", "and": "&",
-        "cover_pair": "Match", "cover_score": "Guna Milan", "generated": "Generated",
-        "people_title": "The two charts",
-        "people_headers": ["", "{groom}", "{bride}"],
-        "born": "Born", "place": "Place", "moon": "Moon sign (rashi)", "nakshatra": "Nakshatra",
-        "lagna": "Lagna (ascendant)", "time_unknown": "time not known (noon used)",
-        "pada": "pada", "d1": "{who} — Rashi chart (D1)",
-        "summary_title": "Guna Milan at a glance",
-        "total": "Total", "verdict": "Conventional reading",
-        "before": "Before cancellation: {n} — {list}",
-        "koota_title": "The eight kootas, one by one",
-        "koota_headers": ["Koota", "{groom}", "{bride}", "Points"],
-        "means": "What it measures",
-        "result": "In these two charts",
-        "cancelled": "Dosha cancelled",
-        "mangal_title": "Manglik dosh",
-        "manglik_yes": "**{who}: Manglik** ({severity}). {summary}",
-        "manglik_no": "**{who}: not Manglik.** {summary}",
-        "relief": "Classical relief in this chart: {list}.",
-        "pair": "**For the pair: {verdict}.** {note}",
+        "cover_pair": "Couple", "cover_score": "Compatibility score", "generated": "Generated",
+        "cover_for": "Prepared for {name}",
+        "birth_title": "Birth details",
+        "born": "Born", "place": "Place of birth", "moon": "Moon sign",
+        "nakshatra": "Birth star (nakshatra)", "lagna": "Rising sign (lagna)",
+        "time_unknown": "time not known, noon used",
+        "pada": "quarter",
+        "charts_title": "Their charts",
+        "d1": "{who}'s chart",
+        "summary_title": "Compatibility at a glance",
+        "score": "Score",
+        "total": "Total", "verdict": "Verdict",
+        "before": "Before cancellations the total was {n}. Cancelled: {list}.",
+        "koota_title": "The eight points, one by one",
+        "koota_names": {
+            "varna": "Temperament", "vashya": "Mutual attraction", "tara": "Health and well-being",
+            "yoni": "Physical compatibility", "graha_maitri": "Mental harmony", "gana": "Basic nature",
+            "bhakoot": "Family and prosperity", "nadi": "Health and children",
+        },
+        "point": "Point {i} of {n}",
+        "means": "What it looks at",
+        "result": "In your charts",
+        "cancelled": "Cancelled",
+        "mangal_title": "Manglik dosha",
+        "manglik_kicker": "Manglik check",
+        "manglik_yes": "{who} is Manglik",
+        "manglik_no": "{who} is not Manglik",
+        "relief": "Traditional remedies that apply here: {list}.",
+        "pair_kicker": "For the couple",
+        "pair_title": "For the pair: {verdict}",
         "mangal_time": "A birth time is missing for {who}, so noon was used. The 36-point score does not "
-                       "depend on it (it is read from the Moon), but the Manglik reading depends on the "
-                       "ascendant and should not be relied on here.",
-        "planets_title": "Key planetary points of the two charts",
+                       "depend on it, but the Manglik check depends on the rising sign and is only a rough "
+                       "guide here.",
+        "planets_title": "Key points in the two charts",
         "planets_headers": ["", "{groom}", "{bride}"],
-        "row_lagna": "Lagna and its lord", "row_moon": "Moon sign and its lord",
+        "row_lagna": "Rising sign and its ruler", "row_moon": "Moon sign and its ruler",
         "row_venus": "Venus", "row_mars": "Mars", "row_jupiter": "Jupiter",
-        "row_seventh": "7th house (marriage) and its lord",
-        "in_house": "{sign}, house {house}", "lord_of": "{sign} — lord {lord}",
-        "lord_in": "{sign} — lord {lord} in house {house}",
-        "rel_moon": "Moon-sign lords {a} ({x}) and {b} ({y}): {a} counts {b} as {r1}; {b} counts {a} as {r2}.",
-        "rel_lagna": "Lagna lords {a} ({x}) and {b} ({y}): {a} counts {b} as {r1}; {b} counts {a} as {r2}.",
-        "rel_seventh": "7th-house lords {a} ({x}) and {b} ({y}): {a} counts {b} as {r1}; {b} counts {a} as {r2}.",
+        "row_seventh": "Marriage house (7th) and its ruler",
+        "in_house": "{sign}, house {house}", "lord_of": "{sign}, ruled by {lord}",
+        "lord_in": "{sign}, ruled by {lord}, in house {house}",
+        "rel_moon": "Moon-sign rulers {a} ({x}) and {b} ({y}): {a} sees {b} as {r1}; {b} sees {a} as {r2}.",
+        "rel_lagna": "Rising-sign rulers {a} ({x}) and {b} ({y}): {a} sees {b} as {r1}; {b} sees {a} as {r2}.",
+        "rel_seventh": "Marriage-house rulers {a} ({x}) and {b} ({y}): {a} sees {b} as {r1}; {b} sees {a} as {r2}.",
         "same_lord": "{label}: both are ruled by {a}.",
-        "lbl_moon": "Moon-sign lords", "lbl_lagna": "Lagna lords", "lbl_seventh": "7th-house lords",
-        "cross_moon": "{x}'s Moon falls in the {n} house counted from {y}'s Lagna.",
-        "planets_note": "Friend, neutral and enemy are the classical natural (naisargika) relationships the "
-                        "Graha Maitri koota itself uses. The lagna-based lines need a birth time and are left "
-                        "out for a chart cast without one.",
+        "lbl_moon": "Moon-sign rulers", "lbl_lagna": "Rising-sign rulers", "lbl_seventh": "Marriage-house rulers",
+        "cross_moon": "{x}'s Moon sign is the {n} house counted from {y}'s rising sign.",
+        "planets_note": "Friend, neutral and enemy describe how the two rulers get along by nature (the same "
+                        "table the Graha Maitri point uses). The rising-sign lines need a birth time, so they are "
+                        "left out for a chart cast without one.",
         "relations": {"friend": "a friend", "neutral": "neutral", "enemy": "an enemy"},
-        "wedding_title": "Wedding (vivah) dates in the coming months",
-        "wedding_headers": ["Month", "Dates", "Days"],
-        "wedding_none": "no dates",
-        "wedding_none_why": "no dates ({why})",
-        "wedding_note": "These are the vivah dates of the classical almanac (Muhurta Chintamani rules, "
-                        "Lahiri, New Delhi), the same engine and list as our /muhurat/vivah pages: an "
-                        "auspicious tithi, weekday and one of the eleven vivah nakshatras, with Chaturmas, "
-                        "Kharmas and the combustion of Venus or Jupiter excluded. They are the same for every "
-                        "couple — not a personal muhurat — so fix the hour with your family priest.",
+        "wedding_title": "Good dates for a wedding in the coming months",
+        "wedding_headers": ["Month", "Good dates", "Count"],
+        "wedding_none": "no good dates",
+        "wedding_none_why": "no good dates ({why})",
+        "wedding_note": "These are the traditional wedding dates from the classical Hindu almanac (Muhurta "
+                        "Chintamani rules, New Delhi). They are the same list as our wedding-date pages and the "
+                        "same for every couple. Dates are left out during the monsoon break (Chaturmas), the "
+                        "inauspicious month (Kharmas), and when Venus or Jupiter is too close to the Sun. Please "
+                        "confirm the hour with your family priest.",
         "wedding_more": "and {n} more",
         "about_title": "About this report",
-        "about": "Written by our rule engine from the two birth charts: the Ashtakoot tables, the Mangal "
-                 "dosha rules and the almanac above, exactly as the free matching tool computes them. No AI "
-                 "model writes or changes any of it. Ashtakoot is a traditional convention, not a "
-                 "measurement, and it should not be the deciding input on a marriage.",
+        "about": "Our rule-based calculator worked this out from the two birth charts, using the same method as "
+                 "the free matching tool. No AI model writes or changes any of it. The 36-point score is a "
+                 "traditional guide, not a measurement, and should not be the only thing that decides a marriage.",
         "subject": "{a} & {b}",
-        "omit_wedding": "The wedding dates could not be computed for this copy.",
+        "omit_wedding": "The wedding dates could not be worked out for this copy.",
     },
     "hi": {
         "title": "विस्तृत कुंडली मिलान रिपोर्ट",
-        "groom": "वर", "bride": "कन्या", "and": "एवं",
-        "cover_pair": "मिलान", "cover_score": "गुण मिलान", "generated": "तिथि",
-        "people_title": "दोनों की कुंडली",
-        "people_headers": ["", "{groom}", "{bride}"],
-        "born": "जन्म", "place": "जन्म स्थान", "moon": "चंद्र राशि", "nakshatra": "नक्षत्र",
-        "lagna": "लग्न", "time_unknown": "जन्म समय ज्ञात नहीं (दोपहर 12 बजे लिया गया)",
-        "pada": "पाद", "d1": "{who} — लग्न कुंडली (D1)",
-        "summary_title": "गुण मिलान एक नज़र में",
-        "total": "कुल गुण", "verdict": "पारंपरिक अर्थ",
-        "before": "परिहार से पहले: {n} — {list}",
-        "koota_title": "आठों कूट, एक-एक करके",
-        "koota_headers": ["कूट", "{groom}", "{bride}", "गुण"],
-        "means": "क्या देखा जाता है",
+        "groom": "वर", "bride": "वधू", "and": "और",
+        "cover_pair": "जोड़ी", "cover_score": "मिलान अंक", "generated": "तिथि",
+        "cover_for": "{name} के लिए तैयार",
+        "birth_title": "जन्म का विवरण",
+        "born": "जन्म", "place": "जन्म स्थान", "moon": "चंद्र राशि",
+        "nakshatra": "जन्म नक्षत्र", "lagna": "लग्न (उदित राशि)",
+        "time_unknown": "समय ज्ञात नहीं, दोपहर 12 बजे माना गया",
+        "pada": "चरण",
+        "charts_title": "दोनों की कुंडली",
+        "d1": "{who} की कुंडली",
+        "summary_title": "मिलान एक नज़र में",
+        "score": "अंक",
+        "total": "कुल अंक", "verdict": "निष्कर्ष",
+        "before": "कटौती से पहले कुल अंक {n} थे। रद्द हुए: {list}।",
+        "koota_title": "आठ अंक, एक-एक करके",
+        "koota_names": {
+            "varna": "स्वभाव", "vashya": "परस्पर आकर्षण", "tara": "स्वास्थ्य",
+            "yoni": "शारीरिक अनुकूलता", "graha_maitri": "मानसिक तालमेल", "gana": "मूल प्रकृति",
+            "bhakoot": "परिवार और समृद्धि", "nadi": "स्वास्थ्य और संतान",
+        },
+        "point": "बिंदु {i} / {n}",
+        "means": "यह किस बात को देखता है",
         "result": "इन दोनों कुंडलियों में",
-        "cancelled": "दोष का परिहार",
+        "cancelled": "दोष रद्द",
         "mangal_title": "मांगलिक दोष",
-        "manglik_yes": "**{who}: मांगलिक** ({severity})। {summary}",
-        "manglik_no": "**{who}: मांगलिक नहीं।** {summary}",
-        "relief": "इस कुंडली में शास्त्रीय परिहार: {list}।",
-        "pair": "**दोनों के लिए: {verdict}।** {note}",
-        "mangal_time": "{who} का जन्म समय उपलब्ध न होने से दोपहर 12:00 का समय लिया गया है। 36 गुण मिलान चंद्र "
-                       "पर आधारित होने से सटीक है, किंतु मांगलिक विचार लग्न पर निर्भर होने से सांकेतिक है।",
-        "planets_title": "दोनों कुंडलियों के मुख्य ग्रह-संबंध",
+        "manglik_kicker": "मांगलिक जाँच",
+        "manglik_yes": "{who} मांगलिक हैं",
+        "manglik_no": "{who} मांगलिक नहीं हैं",
+        "relief": "इस कुंडली में लागू पारंपरिक उपाय: {list}।",
+        "pair_kicker": "दोनों के लिए",
+        "pair_title": "साथ में: {verdict}",
+        "mangal_time": "{who} का जन्म समय उपलब्ध न होने से दोपहर 12:00 लिया गया। 36 अंक इस पर निर्भर नहीं हैं, "
+                       "पर मांगलिक जाँच लग्न पर निर्भर है, इसलिए यहाँ वह केवल संकेत है।",
+        "planets_title": "दोनों कुंडलियों के मुख्य बिंदु",
         "planets_headers": ["", "{groom}", "{bride}"],
-        "row_lagna": "लग्न और लग्नेश", "row_moon": "चंद्र राशि और राशीश",
+        "row_lagna": "लग्न और उसका स्वामी", "row_moon": "चंद्र राशि और उसका स्वामी",
         "row_venus": "शुक्र", "row_mars": "मंगल", "row_jupiter": "गुरु",
-        "row_seventh": "सप्तम भाव (विवाह) और सप्तमेश",
-        "in_house": "{sign}, {house}वाँ भाव", "lord_of": "{sign} — स्वामी {lord}",
-        "lord_in": "{sign} — स्वामी {lord}, {house}वें भाव में",
-        "rel_moon": "राशि स्वामी {a} ({x}) और {b} ({y}): {a} के लिए {b} {r1} हैं; {b} के लिए {a} {r2} हैं।",
-        "rel_lagna": "लग्नेश {a} ({x}) और {b} ({y}): {a} के लिए {b} {r1} हैं; {b} के लिए {a} {r2} हैं।",
-        "rel_seventh": "सप्तमेश {a} ({x}) और {b} ({y}): {a} के लिए {b} {r1} हैं; {b} के लिए {a} {r2} हैं।",
+        "row_seventh": "विवाह भाव (सप्तम) और उसका स्वामी",
+        "in_house": "{sign}, {house}वाँ भाव", "lord_of": "{sign}, स्वामी {lord}",
+        "lord_in": "{sign}, स्वामी {lord}, {house}वें भाव में",
+        "rel_moon": "चंद्र राशि के स्वामी {a} ({x}) और {b} ({y}): {a} के लिए {b} {r1} हैं; {b} के लिए {a} {r2} हैं।",
+        "rel_lagna": "लग्न के स्वामी {a} ({x}) और {b} ({y}): {a} के लिए {b} {r1} हैं; {b} के लिए {a} {r2} हैं।",
+        "rel_seventh": "विवाह भाव के स्वामी {a} ({x}) और {b} ({y}): {a} के लिए {b} {r1} हैं; {b} के लिए {a} {r2} हैं।",
         "same_lord": "{label}: दोनों के स्वामी {a} हैं।",
-        "lbl_moon": "राशि स्वामी", "lbl_lagna": "लग्नेश", "lbl_seventh": "सप्तमेश",
-        "cross_moon": "{x} का चंद्र {y} के लग्न से {n} भाव में पड़ता है।",
-        "planets_note": "मित्र, सम और शत्रु ग्रहों के वही नैसर्गिक संबंध हैं जिनसे ग्रह मैत्री कूट के गुण बनते हैं। "
-                        "लग्न पर आधारित पंक्तियों के लिए जन्म समय चाहिए; जिस कुंडली का जन्म समय ज्ञात नहीं, उसके लिए वे छोड़ दी गई हैं।",
+        "lbl_moon": "चंद्र राशि के स्वामी", "lbl_lagna": "लग्न के स्वामी", "lbl_seventh": "विवाह भाव के स्वामी",
+        "cross_moon": "{x} की चंद्र राशि, {y} की लग्न से गिनने पर {n} भाव में है।",
+        "planets_note": "मित्र, सम और शत्रु बताते हैं कि दोनों स्वामी स्वभाव से एक-दूसरे को कैसे देखते हैं "
+                        "(वही तालिका जो मानसिक तालमेल के अंक में है)। लग्न वाली पंक्तियों के लिए जन्म समय चाहिए; "
+                        "उसके बिना वे छोड़ दी गई हैं।",
         "relations": {"friend": "मित्र", "neutral": "सम", "enemy": "शत्रु"},
-        "wedding_title": "आने वाले महीनों के विवाह मुहूर्त",
-        "wedding_headers": ["महीना", "तिथियाँ", "दिन"],
+        "wedding_title": "आने वाले महीनों में विवाह के शुभ दिन",
+        "wedding_headers": ["महीना", "शुभ तिथियाँ", "संख्या"],
         "wedding_none": "कोई नहीं",
         "wedding_none_why": "कोई नहीं ({why})",
-        "wedding_note": "ये शास्त्रीय पंचांग (मुहूर्त चिंतामणि के नियम, लाहिड़ी, नई दिल्ली) की विवाह तिथियाँ हैं, वही गणना "
-                        "और सूची जो हमारे /muhurat/vivah पृष्ठों पर है: शुभ तिथि, शुभ वार और विवाह के ग्यारह नक्षत्रों में "
-                        "से एक, तथा चातुर्मास, खरमास और शुक्र या गुरु के अस्त काल को छोड़कर। ये हर दंपती के लिए "
-                        "समान हैं, व्यक्तिगत मुहूर्त नहीं; समय अपने कुल पुरोहित से निश्चित कराएँ।",
+        "wedding_note": "ये पारंपरिक पंचांग (मुहूर्त चिंतामणि के नियम, नई दिल्ली) की विवाह तिथियाँ हैं, वही सूची जो "
+                        "हमारे विवाह-तिथि पृष्ठों पर है और हर दंपती के लिए एक-सी है। चातुर्मास (वर्षा का विराम), "
+                        "खरमास और जब शुक्र या गुरु सूर्य के बहुत निकट हों, उन समयों की तिथियाँ छोड़ी गई हैं। "
+                        "समय अपने कुल पुरोहित से निश्चित करें।",
         "wedding_more": "और {n}",
         "about_title": "इस रिपोर्ट के बारे में",
-        "about": "यह रिपोर्ट हमारे नियम-आधारित इंजन ने दोनों जन्म कुंडलियों से बनाई है: अष्टकूट सारणियाँ, मंगल दोष के नियम "
-                 "और ऊपर का पंचांग, ठीक वैसे ही जैसे मुफ़्त मिलान टूल गणना करता है। इसका कोई भी अंश किसी AI मॉडल ने न "
-                 "लिखा है, न बदला है। अष्टकूट एक पारंपरिक पद्धति है, माप नहीं; यह विवाह के निर्णय का एकमात्र आधार नहीं होना चाहिए।",
-        "subject": "{a} एवं {b}",
-        "omit_wedding": "इस प्रति में विवाह मुहूर्त की गणना नहीं हो सकी।",
+        "about": "यह रिपोर्ट हमारे नियम-आधारित हिसाब ने दोनों जन्म कुंडलियों से निकाली है, उसी तरीके से जो मुफ़्त "
+                 "मिलान टूल में है। इसे कोई AI मॉडल न लिखता है, न बदलता है। 36 अंक एक पारंपरिक मार्गदर्शन हैं, "
+                 "माप नहीं, और विवाह का एकमात्र निर्णय इन्हें नहीं बनाना चाहिए।",
+        "subject": "{a} और {b}",
+        "omit_wedding": "इस प्रति के लिए विवाह-तिथियाँ नहीं निकल सकीं।",
     },
 }
 
@@ -439,62 +461,69 @@ def _d1_svg(session) -> str:
         shutil.rmtree(scratch, ignore_errors=True)
 
 
-_BODY = """
-#cover(d.subject)
+KOOTA_ICON = {"varna": "sun", "vashya": "star", "tara": "shield", "yoni": "gem", "graha_maitri": "moon",
+              "gana": "ascend", "bhakoot": "coin", "nadi": "shield"}
+
+_BODY = pdf_report._CARD_KIT + """
+#let wlong(content) = block(width: 100%, fill: WASH, stroke: 0.5pt + RULE, radius: 6pt, inset: 12pt, content)
+
+#wcover()
 #counter(page).update(1)
-#set page(paper: "a4", margin: (x: 54pt, top: 64pt, bottom: 58pt), header: running, footer: SAMPLE_FOOT, foreground: SAMPLE_FG)
+#set page(paper: "a4", margin: (x: 54pt, top: 64pt, bottom: 58pt), header: wrunning, footer: wfooter, foreground: SAMPLE_FG)
 
-#let section(title) = block(above: 14pt, below: 6pt, {
-  text(font: DISP, size: 12pt, fill: ACC, title)
-  v(3pt)
-  line(length: 100%, stroke: 0.6pt + RULE)
-})
-
-#section(d.texts.people_title)
-#datatable(d.people)
-#if d.drawings.len() > 0 [
-  #v(6pt)
-  #grid(columns: d.drawings.map(c => 1fr), gutter: 14pt,
-    ..d.drawings.map(c => align(center)[
-      #image(c.at(0), width: 100%)
-      #v(3pt)
-      #text(size: 8.2pt, fill: MUTED, c.at(1))
-    ]))
+#wsection(d.texts.birth_title)
+#for bc in d.birth_cards [
+  #wbirth(bc)
+  #v(10pt)
 ]
 
-#section(d.texts.summary_title)
-#block(width: 100%, fill: WASH, inset: 12pt, radius: 4pt, stroke: 0.5pt + RULE)[
-  #text(size: 22pt, weight: "bold", fill: ACC, d.total) #h(10pt) #text(size: 12pt, d.verdict)
-  #v(4pt)
-  #blocks(d.summary)
-]
-
-#section(d.texts.koota_title)
-#datatable(d.koota_table)
-#for k in d.kootas [
-  #block(breakable: false, above: 12pt)[
-    #text(weight: "semibold", fill: ACC, k.at(0))
-    #blocks(k.at(1))
+#if d.d1_groom != "" or d.d1_bride != "" [
+  #block(breakable: false)[
+    #wsection(d.texts.charts_title)
+    #wchartrow(d.d1_groom, d.d1_bride, d.d1_groom_label, d.d1_bride_label)
   ]
 ]
 
-#section(d.texts.mangal_title)
-#blocks(d.mangal)
-
-#section(d.texts.planets_title)
-#datatable(d.planets)
-#v(4pt)
-#blocks(d.planet_lines)
-
-#if d.wedding.rows.len() > 0 [
-  #section(d.texts.wedding_title)
-  #datatable(d.wedding)
-  #v(4pt)
-  #blocks(d.wedding_note)
+#block(breakable: false)[
+  #wsection(d.texts.summary_title)
+  #wpanel[
+    #align(center)[
+      #text(font: DISP, size: 26pt, fill: ACC, d.total)
+      #v(2pt)
+      #text(size: 10pt, fill: MUTED, d.verdict)
+    ]
+    #v(8pt)
+    #blocks(d.summary)
+  ]
 ]
 
-#section(d.texts.about_title)
-#blocks(d.about)
+#wsection(d.texts.koota_title)
+#for c in d.kootas [
+  #card(c)
+]
+
+#wsection(d.texts.mangal_title)
+#for c in d.mangal_cards [
+  #card(c)
+]
+#if d.mangal_note.len() > 0 [
+  #wlong(blocks(d.mangal_note))
+]
+
+#wsection(d.texts.planets_title)
+#datatable(d.planets)
+#v(6pt)
+#wlong(blocks(d.planet_lines))
+
+#if d.wedding.rows.len() > 0 [
+  #wsection(d.texts.wedding_title)
+  #datatable(d.wedding)
+  #v(6pt)
+  #wlong(blocks(d.wedding_note))
+]
+
+#wsection(d.texts.about_title)
+#wpanel(blocks(d.about))
 """
 
 
@@ -511,28 +540,33 @@ def milan_report_pdf(pair: dict, *, brand: str = "Divine Astro", site: str = "di
     hi = lang == "hi"
     heads = lambda hs: [h.format(groom=who["groom"], bride=who["bride"]) for h in hs]  # noqa: E731
 
-    # the two charts
-    def person_rows(s: str) -> list[str]:
+    # the two birth cards, the same card as the Life Book's
+    birth_cards = []
+    for s in SIDES:
         p, mp = f["places"][s], f["moon"][s]
         nak = pdf_report._NAKSHATRAS_HI.get(mp["nakshatra"], mp["nakshatra"]) if hi else mp["nakshatra"]
         born = i18n.format_date(dt.date.fromisoformat(pair[s]["date"]), lang)
         born += f", {pair[s]['time']}" if f["known"][s] else f" ({T['time_unknown']})"
-        return [born, pair[s]["place"], _sign(mp["rashi"], lang), f"{nak}, {T['pada']} {mp['pada']}",
-                _sign(p["_asc"], lang) if f["known"][s] else "—"]
-    g_rows, b_rows = person_rows("groom"), person_rows("bride")
-    labels = [T["born"], T["place"], T["moon"], T["nakshatra"], T["lagna"]]
-    people = {"headers": heads(T["people_headers"]), "cols": [0, 1, 1],
-              "rows": [[lab, g, b] for lab, g, b in zip(labels, g_rows, b_rows)]}
+        name = who[s]
+        birth_cards.append({
+            "initials": "".join(w[0] for w in name.split()[:2]).upper() or "·",
+            "name": name,
+            "rows": [
+                ["calendar", T["born"], born],
+                ["pin", T["place"], pair[s]["place"]],
+                ["moon", T["moon"], _sign(mp["rashi"], lang)],
+                ["star", T["nakshatra"], f"{nak}, {T['pada']} {mp['pada']}"],
+                ["ascend", T["lagna"], _sign(p["_asc"], lang) if f["known"][s] else "—"],
+            ],
+        })
 
     # each chart's D1 (North Indian), only for a chart cast with its birth time: without
     # one the Lagna, and so every house in the drawing, is a guess
-    files: dict[str, str] = {}
-    drawings = []
+    files: dict[str, str | bytes] = {}
     for s in SIDES:
         svg = _d1_svg(f["charts"][s]) if f["known"][s] else ""
         if svg:
             files[f"{s}_d1.svg"] = svg
-            drawings.append([f"{s}_d1.svg", T["d1"].format(who=who[s])])
 
     # the summary
     summary_md = [ak["band_note"], ak["convention_note"]]
@@ -543,33 +577,46 @@ def milan_report_pdf(pair: dict, *, brand: str = "Divine Astro", site: str = "di
             list="; ".join(f"{label.get(c['koota'], c['koota'])}: {c['reason']}"
                            for c in ak["cancellations_applied"])))
 
-    # the eight kootas
-    koota_table = {"headers": heads(T["koota_headers"]), "cols": [1, 1, 1, 0],
-                   "rows": [[k["label"], k["groom"], k["bride"], f"{_num(k['score'])} / {_num(k['max'])}"]
-                            for k in f["kootas"]]}
+    # the eight kootas, one card each
     kootas = []
-    for k in f["kootas"]:
-        md = f"*{T['means']}:* {k['about']}\n\n*{T['result']}:* {k['note']}"
+    for i, k in enumerate(f["kootas"], 1):
+        body = f"**{T['means']}:** {k['about']}\n\n**{T['result']}:** {k['note']}"
         if k["cancelled"] and k["cancellation"]:
-            md += f"\n\n*{T['cancelled']}:* {k['cancellation']}"
-        kootas.append([f"{k['label']} — {_num(k['score'])} / {_num(k['max'])}",
-                       pdf_report.markdown_blocks(md)])
+            body += f"\n\n**{T['cancelled']}:** {k['cancellation']}"
+        kootas.append({
+            "kicker": T["point"].format(i=i, n=len(f["kootas"])),
+            "title": f"{T['koota_names'][k['key']]} — {k['label']}",
+            "body": body,
+            "icon": KOOTA_ICON[k["key"]],
+            "score": f"{_num(k['score'])} / {_num(k['max'])}",
+        })
+    kootas = pdf_report._card_data(kootas)
 
-    # Manglik dosh
+    # Manglik dosh: one card for each person, one for the pair
     mangal = res["mangal"]
-    mlines = []
+    mcards = []
     for s in SIDES:
         m = mangal[s]
-        tpl = T["manglik_yes"] if m["manglik"] else T["manglik_no"]
-        line = tpl.format(who=who[s], severity=m["severity"], summary=m["summary"])
+        body = m["summary"]
         if m["manglik"] and m["mitigations"]:
-            line += " " + T["relief"].format(list="; ".join(m["mitigations"]))
-        mlines.append(line)
-    mlines.append(T["pair"].format(verdict=mangal["pair"]["verdict"], note=mangal["pair"]["note"]))
+            body += "\n\n" + T["relief"].format(list="; ".join(m["mitigations"]))
+        kicker = T["manglik_kicker"] + (f" · {m['severity']}" if m["manglik"] else "")
+        mcards.append({
+            "kicker": kicker,
+            "title": (T["manglik_yes"] if m["manglik"] else T["manglik_no"]).format(who=who[s]),
+            "body": body,
+            "icon": "shield",
+        })
+    mcards.append({
+        "kicker": T["pair_kicker"],
+        "title": T["pair_title"].format(verdict=mangal["pair"]["verdict"]),
+        "body": f"{mangal['pair']['note']}\n\n{mangal['pair']['tradition_note']}",
+        "icon": "star",
+    })
+    mangal_cards = pdf_report._card_data(mcards)
     missing = [who[s] for s in SIDES if not f["known"][s]]
-    if missing:
-        mlines.append("*" + T["mangal_time"].format(who=f" {T['and']} ".join(missing)) + "*")
-    mlines.append(mangal["pair"]["tradition_note"])
+    mangal_note = pdf_report.markdown_blocks(
+        "*" + T["mangal_time"].format(who=f" {T['and']} ".join(missing)) + "*") if missing else []
 
     # planets
     rows = [("row_lagna", "lagna"), ("row_moon", "moon"), ("row_venus", "venus"),
@@ -590,16 +637,25 @@ def milan_report_pdf(pair: dict, *, brand: str = "Divine Astro", site: str = "di
     total = f"{_num(ak['total'])} / {_num(ak['maximum'])}"
     verdict = str(ak["verdict"])
     verdict = verdict[:1].upper() + verdict[1:]
+    files = {**files, **report_icons.icon_files(), "stars.png": pdf_report._starfield_png()}
     data = {
         "brand": brand, "title": T["title"], "subject": subject, "lang": lang,
+        "cover_for": T["cover_for"].format(name=subject),
+        "badge": "".join(w[0] for w in brand.split()[:2]).upper(),
+        "theme": "night",
         "cover": [[T["cover_pair"], subject], [T["cover_score"], f"{total} — {verdict}"],
                   [T["generated"], i18n.format_date(f["today"], lang)]],
         "footer": f"{brand} · {site}",
-        "people": people, "drawings": drawings,
+        "birth_cards": birth_cards,
+        "d1_groom": "groom_d1.svg" if "groom_d1.svg" in files else "",
+        "d1_bride": "bride_d1.svg" if "bride_d1.svg" in files else "",
+        "d1_groom_label": T["d1"].format(who=who["groom"]),
+        "d1_bride_label": T["d1"].format(who=who["bride"]),
         "total": total, "verdict": verdict,
         "summary": pdf_report.markdown_blocks("\n\n".join(summary_md)),
-        "koota_table": koota_table, "kootas": kootas,
-        "mangal": pdf_report.markdown_blocks("\n\n".join(mlines)),
+        "kootas": kootas,
+        "mangal_cards": mangal_cards,
+        "mangal_note": mangal_note,
         "planets": planets, "planet_lines": pdf_report.markdown_blocks(planet_md),
         "wedding": wedding,
         "wedding_note": pdf_report.markdown_blocks(T["wedding_note"]),
