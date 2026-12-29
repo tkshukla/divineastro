@@ -31,8 +31,11 @@ TOPIC_LABEL = {
 }
 BENEFIC = ("Jupiter", "Venus", "Mercury")
 MALEFIC = ("Saturn", "Mars", "Rahu", "Ketu")
+SCORE_MALEFIC = ("Saturn", "Mars")
+SCORE_KARAKA = {"wealth": "Jupiter", "career": "Sun", "marriage": "Venus"}
 GOOD_DIGNITY = ("exaltation", "moolatrikona", "own_sign")
 BAD_DIGNITY = ("debilitation", "enemy_sign")
+WEAK_DIGNITY = ("debilitation",)
 DUSTHANA = (6, 8, 12)
 
 _ORDINAL = {1: ("1st", "प्रथम"), 2: ("2nd", "द्वितीय"), 3: ("3rd", "तृतीय"), 4: ("4th", "चतुर्थ"),
@@ -57,12 +60,17 @@ VERDICT_WORDS = {"supportive": ("supportive", "अनुकूल"), "mixed": ("
 
 
 def band(total: int) -> str:
-    """supportive at +3 or more, strained at -1 or less, mixed in between."""
-    if total >= 3:
+    """supportive at +2 or more, strained at -2 or less, mixed in between (scores 70+, 30-, 31-69)."""
+    if total >= 2:
         return "supportive"
-    if total <= -1:
+    if total <= -2:
         return "strained"
     return "mixed"
+
+
+def score_of(total: int) -> int:
+    """The 0-100 score shown to the reader: a total of 0 is 50, each point is 10."""
+    return max(0, min(100, 50 + total * 10))
 
 
 def house_name(h: int, hi: bool) -> str:
@@ -110,11 +118,11 @@ def running_mahadasha(periods: list, when: dt.datetime) -> str | None:
 
 def topic_read(topic: str, lagna_sign: str, houses_rows: list[list[str]], places: dict[str, dict],
                delin_planets: dict[str, dict], hi: bool) -> dict:
-    """Score the topic's houses. Points, reasons and a verdict for each house.
+    """Score the topic's houses and its karaka: points, reasons, a 0-100 score and a verdict.
 
-    Per house: lord in a good dignity +1, in a weak one -1; lord in a dusthana
-    (6, 8, 12) -1; each benefic occupant +1; each malefic occupant -1.
-    A total of +3 or more is supportive, -1 or less is strained, else mixed.
+    Per house: lord in a good dignity +1, debilitated -1; lord in a dusthana (6, 8, 12) -1;
+    each benefic occupant +1; each Saturn or Mars occupant -1. The topic's karaka counts
+    the same way as a lord. Enemy signs and the nodes are neutral.
     """
     lord_of = {int(str(r[0]).strip()): str(r[3]).strip() for r in houses_rows
                if str(r[0]).strip().isdigit()}
@@ -125,13 +133,12 @@ def topic_read(topic: str, lagna_sign: str, houses_rows: list[list[str]], places
         pts, reasons = 0, []
         lp = places.get(lord) if lord else None
         state = ((delin_planets.get(lord) or {}).get("dignity") or {}).get("state") if lord else None
-        fav = favourable(state)
-        if fav is True:
+        if state in GOOD_DIGNITY:
             pts += 1
             reasons.append("भावेश अच्छी राशि में" if hi else "lord in a good sign")
-        elif fav is False:
+        elif state in WEAK_DIGNITY:
             pts -= 1
-            reasons.append("भावेश नीच या शत्रु राशि में" if hi else "lord debilitated or in an enemy's sign")
+            reasons.append("भावेश नीच राशि में" if hi else "lord debilitated")
         if lp and lp["house"] in DUSTHANA:
             pts -= 1
             reasons.append("भावेश षष्ठ/अष्टम/द्वादश में" if hi else "lord in a difficult house (6, 8 or 12)")
@@ -141,12 +148,17 @@ def topic_read(topic: str, lagna_sign: str, houses_rows: list[list[str]], places
             if name in BENEFIC:
                 pts += 1
                 reasons.append(f"शुभ ग्रह {_p(name, hi)} स्थित" if hi else f"benefic {name} placed here")
-            elif name in MALEFIC:
+            elif name in SCORE_MALEFIC:
                 pts -= 1
                 reasons.append(f"पाप ग्रह {_p(name, hi)} स्थित" if hi else f"malefic {name} placed here")
         total += pts
         houses.append({"house": h, "lord": lord, "points": pts, "reasons": reasons})
-    return {"total": total, "verdict": VERDICT_WORDS[band(total)][1 if hi else 0], "houses": houses}
+    karaka = SCORE_KARAKA[topic]
+    kstate = ((delin_planets.get(karaka) or {}).get("dignity") or {}).get("state")
+    kpts = 1 if kstate in GOOD_DIGNITY else -1 if kstate in WEAK_DIGNITY else 0
+    total += kpts
+    return {"total": total, "score": score_of(total), "verdict": VERDICT_WORDS[band(total)][1 if hi else 0],
+            "houses": houses, "karaka": {"planet": karaka, "points": kpts}}
 
 
 def topic_summary_md(topic: str, lagna_sign: str, houses_rows: list[list[str]], places: dict[str, dict],
@@ -155,11 +167,11 @@ def topic_summary_md(topic: str, lagna_sign: str, houses_rows: list[list[str]], 
     wr = topic_read(topic, lagna_sign, houses_rows, places, delin_planets, hi)
     label = TOPIC_LABEL[topic][1 if hi else 0]
     if hi:
-        lines = [f"**{label}: {wr['verdict']}** (अंक {wr['total']})। यह इस ऐप के नियमों पर आधारित सारांश है, "
+        lines = [f"**{label}: {wr['verdict']}** (अंक {wr['score']})। यह इस ऐप के नियमों पर आधारित सारांश है, "
                  "शास्त्रीय निर्णय नहीं: हर भाव के अंक उसके भावेश की स्थिति, भावेश का भाव और उसमें स्थित "
                  "शुभ/पाप ग्रहों से तय होते हैं।"]
     else:
-        lines = [f"**{TOPIC_LABEL[topic][0]}: {wr['verdict']}** (score {wr['total']}). This summary follows "
+        lines = [f"**{TOPIC_LABEL[topic][0]}: {wr['verdict']}** (score {wr['score']}). This summary follows "
                  "this app's rules, not a classical verdict: each house earns points from its lord's dignity "
                  "and house, and from benefic or malefic planets placed in it."]
     for hs in wr["houses"]:

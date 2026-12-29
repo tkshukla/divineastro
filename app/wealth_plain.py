@@ -665,7 +665,7 @@ def brief_md(wr: dict, places: dict[str, dict], planets: dict, maha: str | None,
     worst = min(wr["houses"], key=lambda h: h["points"])
     score_name = t["score"][1 if hi else 0]
     if hi:
-        parts = [f"आपका {score_name} {wr['total']} है, यानी {verdict}।"]
+        parts = [f"आपका {score_name} {wr['score']} है, यानी {verdict}।"]
         if best["points"] != worst["points"]:
             parts.append(f"सबसे मज़बूत भाव {rt._ORD_HI[best['house']]} ({t['houses'][best['house']]['hi'][0]}) है, "
                          f"{t['best_tail'][1]}। सबसे अधिक दबाव "
@@ -676,7 +676,7 @@ def brief_md(wr: dict, places: dict[str, dict], planets: dict, maha: str | None,
         if maha:
             parts.append(_maha_sentence(maha, planets, True, topic))
     else:
-        parts = [f"Your {t['score'][0]} is {wr['total']}, which is {verdict}."]
+        parts = [f"Your {t['score'][0]} is {wr['score']} out of 100, which is {verdict}."]
         if best["points"] != worst["points"]:
             parts.append(f"{t['lead']} {rt._ORD_EN[best['house']]} "
                          f"({t['houses'][best['house']]['en'][0].lower()}), {t['best_tail'][0]}. "

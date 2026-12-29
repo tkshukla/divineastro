@@ -25,7 +25,7 @@ def test_wealth_supportive_when_good_lords_and_benefics():
     dig = {n: _dig("own_sign") for n in ("Venus", "Jupiter", "Mercury")}
     r = wiki.topic_read("wealth", "Aries", rows, places, dig, hi=False)
     assert r["verdict"] == "supportive", r
-    assert r["total"] >= 3
+    assert r["total"] >= 2
 
 
 def test_wealth_strained_when_weak_lords_and_malefics_in_wealth_houses():
@@ -39,6 +39,25 @@ def test_wealth_strained_when_weak_lords_and_malefics_in_wealth_houses():
     dig = {"Saturn": _dig("debilitation")}
     r = wiki.topic_read("wealth", "Aries", rows, places, dig, hi=False)
     assert r["verdict"] == "strained", r
+
+
+def test_score_runs_zero_to_hundred_with_fifty_as_no_signal():
+    assert wiki.score_of(0) == 50
+    assert wiki.score_of(2) == 70 and wiki.score_of(-2) == 30
+    assert wiki.score_of(-10) == 0 and wiki.score_of(10) == 100
+
+
+def test_enemy_sign_and_nodes_do_not_lower_a_house():
+    rows = _rows({2: "Venus"})
+    places = {"Rahu": {"sign": "Libra", "house": 2, "retro": False}}
+    r = wiki.topic_read("wealth", "Aries", rows, places, {"Venus": _dig("enemy_sign")}, hi=False)
+    assert r["houses"][0]["points"] == 0 and r["total"] == 0
+
+
+def test_karaka_counts_like_a_lord():
+    r = wiki.topic_read("wealth", "Aries", _rows({}), {}, {"Jupiter": _dig("exaltation")}, hi=False)
+    assert r["karaka"] == {"planet": "Jupiter", "points": 1} and r["total"] == 1
+    assert r["score"] == 60 and wiki.score_of(-1) == 40
 
 
 def test_career_scores_the_tenth_house_not_the_wealth_houses():

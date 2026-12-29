@@ -1084,7 +1084,7 @@ def _verdict_svg(total: int) -> str:
         return f"{cx + r * math.cos(math.radians(deg)):.2f} {cy - r * math.sin(math.radians(deg)):.2f}"
 
     bands = ((180, 120, "#b5657a"), (120, 60, "#c9a45c"), (60, 0, "#7fb69a"))
-    which = 0 if total <= -1 else 2 if total >= 3 else 1
+    which = {"strained": 0, "mixed": 1, "supportive": 2}[wiki.band(total)]
     arcs = "".join(
         f'<path d="M{pt(a)} A{r} {r} 0 0 1 {pt(b)}" stroke="{c}" stroke-width="12" fill="none" '
         f'opacity="{1 if i == which else 0.28}"/>'
@@ -2773,9 +2773,9 @@ def single_question_pdf(
         "verdict": {
             "title": wiki.TOPIC_LABEL[key][1 if hi else 0],
             "label": wr["verdict"] if hi else wr["verdict"].capitalize(),
-            "score": f"अंक {wr['total']}" if hi else f"Score {wr['total']}",
-            "note": ("पैमाना: -1 या कम दबाव में · 0 से 2 मिश्रित · 3 या अधिक अनुकूल।" if hi
-                     else "Scale: -1 or lower strained · 0 to 2 mixed · 3 or higher supportive."),
+            "score": f"अंक {wr['score']}" if hi else f"Score {wr['score']}",
+            "note": ("पैमाना: 30 या कम दबाव में · 31 से 69 मिश्रित · 70 या अधिक अनुकूल।" if hi
+                     else "Scale: 30 or lower strained · 31 to 69 mixed · 70 or higher supportive."),
         },
         })
     return _compile(_WEALTH_BODY, data, files)
