@@ -237,7 +237,7 @@ class KundaliPdfLanguages(unittest.TestCase):
             with self.subTest(code=code):
                 text = re.sub(r"\s+", " ", self.get(code).text)
                 if code == "en":
-                    self.assertIn("Planetary Positions", text)
+                    self.assertIn("Where each planet sits", text)
                     continue
                 left = [h for h in EN_HEADINGS if h in text]
                 self.assertEqual(left, [], "English headings in the PDF")

@@ -230,21 +230,22 @@ TEXT: dict[str, dict[str, str]] = {
         "koota.gana": "Gana",
         "koota.bhakoot": "Bhakoot",
         "koota.nadi": "Nadi",
-        "koota_about.varna": ("Spiritual and working temperament, from the Moon sign's varna. "
-                              "Full point when the groom's varna is not below the bride's."),
-        "koota_about.vashya": "Mutual attraction and influence — which sign “draws” the other.",
-        "koota_about.tara": ("Health and wellbeing, from the count between the two birth "
-                             "nakshatras; the 3rd, 5th and 7th taras are unfavourable."),
-        "koota_about.yoni": ("Physical and intimate compatibility; each nakshatra has an animal yoni, "
-                             "and sworn-enemy animals score zero."),
-        "koota_about.graha_maitri": ("Friendship between the lords of the two Moon signs — "
-                                     "the mental wavelength of the couple."),
-        "koota_about.gana": "Temperament: Deva (divine), Manushya (human) or Rakshasa (fierce).",
-        "koota_about.bhakoot": ("The relative placement of the two Moon signs. The 2/12, 5/9 and "
-                                "6/8 positions form Bhakoot dosha, cancelled when the sign lords are the same or friends."),
-        "koota_about.nadi": ("The highest-weighted koota, tied to health and progeny. The same nadi "
-                             "for both is Nadi dosha, with classical cancellations for the same sign/different "
-                             "nakshatra or same nakshatra/different pada."),
+        "koota_about.varna": ("How each person approaches work and duty, from the Moon sign's varna "
+                              "group. Full points unless the groom's group ranks below the bride's."),
+        "koota_about.vashya": "How easily each partner draws the other and leads, read from the Moon signs.",
+        "koota_about.tara": ("Health and well-being, counted between the two birth stars. The 3rd, 5th and "
+                             "7th counts are unfavourable."),
+        "koota_about.yoni": ("Physical and intimate compatibility. Each star has an animal symbol, and "
+                             "animals that are natural enemies score zero."),
+        "koota_about.graha_maitri": ("Friendship between the two Moon-sign rulers: how well their minds "
+                                     "and temperaments tune together."),
+        "koota_about.gana": "Basic nature: gentle (deva), balanced (manushya) or fierce (rakshasa).",
+        "koota_about.bhakoot": ("The distance between the two Moon signs, which affects family life and "
+                                "prosperity. Three of the twelve pairings are a concern, unless the two "
+                                "Moon-sign rulers are the same or friends."),
+        "koota_about.nadi": ("Health and children, the most heavily weighted point. Both partners sharing "
+                             "the same nadi (pulse type) is the main concern, with exceptions when the two "
+                             "stars differ in sign or quarter."),
 
         # -- /free-kundali --------------------------------------------------
         "fk.title": "Free Kundali Online — Janam Kundali (Birth Chart) in English & Hindi | {brand}",

@@ -74,6 +74,9 @@ NOTE_ENGINE_HI = ("> यह खंड हमारे नियम-आधार�
                   "(स्थितियाँ और शास्त्रीय फल), किसी AI मॉडल ने नहीं लिखा।")
 
 
+ROLE_EN = {"Life Stone (Lagna Lord)": "Life stone (lord of the rising sign)",
+           "Lucky Stone (5th Lord)": "Lucky stone (lord of the 5th house)",
+           "Fortune Stone (9th Lord)": "Fortune stone (lord of the 9th house)"}
 ROLE_HI = {"Life Stone (Lagna Lord)": "जीवन रत्न (लग्नेश)",
            "Lucky Stone (5th Lord)": "शुभ रत्न (पंचमेश)",
            "Fortune Stone (9th Lord)": "भाग्य रत्न (नवमेश)"}
@@ -93,6 +96,10 @@ def _remedy_hi(text: str) -> str:
     for en, hi in _REMEDY_WORDS_HI:
         text = text.replace(en, hi)
     return text
+
+
+def _finger_en(finger: str) -> str:
+    return finger.lower().replace(" of right hand", " of the right hand")
 
 
 def _p(name: str, hi: bool) -> str:
@@ -130,18 +137,36 @@ def planet_places(pos_rows: list[list[str]]) -> dict[str, dict]:
     return out
 
 
-def house_reading(h: int, houses_rows: list[list[str]], places: dict[str, dict],
-                  dignities: dict[str, str], hi: bool) -> str:
-    """One bullet: sign, lord, where the lord sits, who occupies the house."""
+DIGNITY_EN = {
+    "own_sign": "in its own sign", "exaltation": "exalted, very strong",
+    "moolatrikona": "in its strongest sign", "friendly_sign": "in a friend's sign",
+    "neutral_sign": "in a neutral sign", "enemy_sign": "in an enemy's sign",
+    "debilitation": "debilitated, weak",
+}
+AVASTHA_EN = {
+    "Bala": ("infant", "its results take time to mature"),
+    "Kumara": ("growing", "its results build gradually"),
+    "Yuva": ("young adult", "its results come in full"),
+    "Vriddha": ("aged", "its results are real but past their peak"),
+    "Mrita": ("dormant", "its effects stay quiet until a stronger period revives them"),
+}
+
+
+def plain_dignity(state: str | None) -> str:
+    return DIGNITY_EN.get(state or "", (state or "").replace("_", " "))
+
+
+def house_card(h: int, houses_rows: list[list[str]], places: dict[str, dict],
+               dignities: dict[str, str], hi: bool) -> dict | None:
+    """One house: its sign, its lord, where the lord sits and who occupies it."""
     row = next((r for r in houses_rows if str(r[0]).strip() == str(h)), None)
     if row is None:
-        return ""
+        return None
     sign, lord, occ = row[1], row[3], str(row[4])
     theme = (HOUSE_THEME_HI if hi else HOUSE_THEME_EN)[h]
     lp = places.get(lord)
     occupants = [] if occ.strip() in ("", "—") else [o.strip() for o in occ.split(",")]
     if hi:
-        head = f"* **{_ORD_HI[h]} भाव — {_s(sign, True)}** ({theme}): "
         body = f"भावेश {_p(lord, True)}"
         if lp:
             body += f" {_s(lp['sign'], True)} राशि में, {_ORD_HI[lp['house']]} भाव में स्थित है।"
@@ -149,9 +174,8 @@ def house_reading(h: int, houses_rows: list[list[str]], places: dict[str, dict],
             body += "।"
         body += (" इसमें " + ", ".join(_p(o, True) for o in occupants) + " स्थित हैं।"
                  if occupants else " इसमें कोई ग्रह स्थित नहीं है।")
-        return head + body
-    head = f"* **{_ORD_EN[h].capitalize()} house — {sign}** ({theme}): "
-    body = f"ruled by {lord}"
+        return {"title": f"{_ORD_HI[h]} भाव — {_s(sign, True)}", "kicker": theme, "body": body, "icon": "pin"}
+    body = f"Ruled by {lord}"
     if lp:
         dig = dignities.get(lord)
         body += (f", which sits in {lp['sign']} in the {_ORD_EN[lp['house']]} house"
@@ -159,40 +183,59 @@ def house_reading(h: int, houses_rows: list[list[str]], places: dict[str, dict],
     else:
         body += "."
     body += (f" Occupied by {', '.join(occupants)}." if occupants else " No planet occupies it.")
-    return head + body
+    return {"title": f"{_ORD_EN[h].capitalize()} house — {sign}", "kicker": theme, "body": body, "icon": "pin"}
+
+
+def house_reading(h: int, houses_rows: list[list[str]], places: dict[str, dict],
+                  dignities: dict[str, str], hi: bool) -> str:
+    c = house_card(h, houses_rows, places, dignities, hi)
+    return f"* **{c['title']}** ({c['kicker']}): {c['body']}" if c else ""
+
+
+def house_cards(houses_rows, places, dignities, hi) -> list[dict]:
+    return [c for c in (house_card(h, houses_rows, places, dignities, hi) for h in range(1, 13)) if c]
+
+
+def planet_card(name: str, places: dict[str, dict], delin: dict | None, hi: bool) -> dict | None:
+    pl = places.get(name)
+    if pl is None:
+        return None
+    role = (PLANET_ROLE_HI if hi else PLANET_ROLE_EN)[name]
+    retro = pl.get("retro")
+    title = (f"{_p(name, True)} — {_s(pl['sign'], True)}, {_ORD_HI[pl['house']]} भाव"
+             f"{' (वक्री)' if retro else ''}") if hi else (
+        f"{name} — {pl['sign']}, {_ORD_EN[pl['house']]} house{' (retrograde)' if retro else ''}")
+    if hi:
+        return {"title": title, "kicker": role, "body": f"दर्शाता है: {role}।", "icon": "star"}
+    bits = []
+    d = (delin or {}).get(name)
+    if d:
+        if d["dignity"].get("note"):
+            bits.append(_sentence(d["dignity"]["note"]))
+        if d.get("house_text"):
+            bits.append(_sentence(d["house_text"]))
+        av = d.get("avastha") or {}
+        if av.get("state") in AVASTHA_EN:
+            stage, meaning = AVASTHA_EN[av["state"]]
+            bits.append(_sentence(f"Strength stage: {stage} ({av['state']}), {meaning}"))
+    return {"title": title, "kicker": f"Stands for {role}", "body": " ".join(bits) or "Placed as shown.",
+            "icon": "star"}
+
+
+def planet_cards(places, delin, hi) -> list[dict]:
+    return [c for c in (planet_card(n, places, delin, hi) for n in PLANET_ORDER) if c]
+
+
+def _as_bullets(cards: list[dict]) -> str:
+    return "\n".join(f"* **{c['title']}**: {c['body']}" for c in cards)
 
 
 def houses_section(houses_rows, places, dignities, hi) -> str:
-    lines = [house_reading(h, houses_rows, places, dignities, hi) for h in range(1, 13)]
-    return "\n".join(x for x in lines if x)
-
-
-def planet_reading(name: str, places: dict[str, dict], delin: dict | None, hi: bool) -> str:
-    pl = places.get(name)
-    if pl is None:
-        return ""
-    role = (PLANET_ROLE_HI if hi else PLANET_ROLE_EN)[name]
-    retro = pl.get("retro")
-    if hi:
-        txt = (f"* **{_p(name, True)} — {_s(pl['sign'], True)}, {_ORD_HI[pl['house']]} भाव"
-               f"{' (वक्री)' if retro else ''}**: कारकत्व: {role}।")
-        return txt
-    head = (f"* **{name} — {pl['sign']}, {_ORD_EN[pl['house']]} house"
-            f"{' (retrograde)' if retro else ''}**: significator of {role}.")
-    d = (delin or {}).get(name)
-    if d:
-        bits = [_sentence(d["dignity"]["note"]) if d["dignity"].get("note") else "",
-                _sentence(d.get("house_text", ""))]
-        av = d.get("avastha") or {}
-        if av.get("state"):
-            bits.append(_sentence(f"State ({av['state']}): {av.get('note', '')}"))
-        head += " " + " ".join(b for b in bits if b)
-    return head
+    return _as_bullets(house_cards(houses_rows, places, dignities, hi))
 
 
 def planets_section(places, delin, hi) -> str:
-    lines = [planet_reading(n, places, delin, hi) for n in PLANET_ORDER]
-    return "\n".join(x for x in lines if x)
+    return _as_bullets(planet_cards(places, delin, hi))
 
 
 def yogas_remedies_section(yoga_rows: list[list[str]], rem: dict | None, hi: bool) -> str:
@@ -232,10 +275,10 @@ def remedies_section(rem: dict, hi: bool) -> str:
                         f"धातु: {_remedy_hi(g['metal'])}, उँगली: {_remedy_hi(g['finger'])}।")
                 else:
                     lines.append(
-                        f"* **{g['role']}:** {g['name']}, set in {g['metal']}, "
-                        f"worn on the {g['finger']}.")
+                        f"* **{ROLE_EN.get(g['role'], g['role'])}:** {g['name']}, set in "
+                        f"{g['metal'].lower()}, worn on the {_finger_en(g['finger'])}.")
         if dr.get("mantra"):
-            lines.append(f"* **{'दशा मंत्र' if hi else 'Mantra for your running dasha'} "
+            lines.append(f"* **{'दशा मंत्र' if hi else 'Mantra for your current major period'} "
                          f"({_p(dr.get('mahadasha_lord', ''), hi)}):** {dr['mantra']}")
         if dr.get("charity"):
             lines.append(f"* **{'दान (अंग्रेज़ी में)' if hi else 'Charity'}:** {dr['charity']}")
