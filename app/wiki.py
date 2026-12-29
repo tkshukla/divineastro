@@ -52,6 +52,19 @@ class Entry(NamedTuple):
     source: str
 
 
+VERDICT_WORDS = {"supportive": ("supportive", "अनुकूल"), "mixed": ("mixed", "मिश्रित"),
+                 "strained": ("strained", "दबाव में")}
+
+
+def band(total: int) -> str:
+    """supportive at +3 or more, strained at -1 or less, mixed in between."""
+    if total >= 3:
+        return "supportive"
+    if total <= -1:
+        return "strained"
+    return "mixed"
+
+
 def house_name(h: int, hi: bool) -> str:
     return _ORDINAL[h][1 if hi else 0]
 
@@ -133,13 +146,7 @@ def topic_read(topic: str, lagna_sign: str, houses_rows: list[list[str]], places
                 reasons.append(f"पाप ग्रह {_p(name, hi)} स्थित" if hi else f"malefic {name} placed here")
         total += pts
         houses.append({"house": h, "lord": lord, "points": pts, "reasons": reasons})
-    if total >= 3:
-        verdict = "अनुकूल" if hi else "supportive"
-    elif total <= -1:
-        verdict = "दबाव में" if hi else "strained"
-    else:
-        verdict = "मिश्रित" if hi else "mixed"
-    return {"total": total, "verdict": verdict, "houses": houses}
+    return {"total": total, "verdict": VERDICT_WORDS[band(total)][1 if hi else 0], "houses": houses}
 
 
 def topic_summary_md(topic: str, lagna_sign: str, houses_rows: list[list[str]], places: dict[str, dict],
