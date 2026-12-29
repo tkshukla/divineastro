@@ -542,123 +542,6 @@ _REMEDIES_BODY = """
 #blocks(d.guidance)
 """
 
-_SINGLE_QUESTION_BODY = """
-#cover(d.subject)
-#counter(page).update(1)
-#set page(paper: "a4", margin: (x: 54pt, top: 64pt, bottom: 58pt), header: running, footer: SAMPLE_FOOT, foreground: SAMPLE_FG)
-
-#let section(title) = block(above: 14pt, below: 6pt, sticky: true, {
-  text(font: DISP, size: 12pt, fill: ACC, title)
-  v(3pt)
-  line(length: 100%, stroke: 0.6pt + RULE)
-})
-
-#let vedic(path, label) = align(center)[
-  #image(path, width: 100%)
-  #v(3pt)
-  #text(size: 8.2pt, fill: MUTED, label)
-]
-
-#let chartrow(a, b, la, lb) = {
-  let cells = ()
-  if a != "" { cells.push(vedic(a, la)) }
-  if b != "" { cells.push(vedic(b, lb)) }
-  if cells.len() > 0 { grid(columns: cells.map(c => 1fr), gutter: 14pt, ..cells) }
-}
-
-#section(d.texts.birth_details)
-#kvtable(d.birth)
-#v(4pt)
-#blocks(d.scope)
-
-#if d.d1_north != "" or d.d1_south != "" [
-  #block(breakable: false)[
-    #section(d.texts.charts_d1)
-    #chartrow(d.d1_north, d.d1_south, d.texts.north, d.texts.south)
-  ]
-]
-
-#if d.d9_north != "" or d.d9_south != "" [
-  #block(breakable: false)[
-    #section(d.texts.charts_d9)
-    #chartrow(d.d9_north, d.d9_south, d.texts.north, d.texts.south)
-  ]
-]
-
-#if d.at("verdict", default: none) != none [
-  #block(breakable: false)[
-    #section(d.verdict.title)
-    #align(center)[
-      #image("verdict.svg", width: 62%)
-      #v(-4pt)
-      #text(size: 15pt, weight: "semibold", fill: ACC, d.verdict.label)
-      #v(3pt)
-      #text(size: 9pt, fill: MUTED, d.verdict.note)
-    ]
-  ]
-]
-
-#if d.at("brief", default: none) != none [
-  #section(d.texts.brief_title)
-  #blocks(d.brief)
-]
-
-#section(d.texts.houses_title)
-#datatable(d.houses)
-#v(4pt)
-#section(d.texts.houses_read)
-#blocks(d.houses_read)
-
-#if d.planets.len() > 0 [
-  #section(d.texts.planets_title)
-  #blocks(d.planets)
-]
-
-#if d.at("actions", default: none) != none [
-  #section(d.texts.actions_title)
-  #blocks(d.actions)
-]
-
-#if d.career.len() > 0 [
-  #section(d.texts.career_title)
-  #blocks(d.career)
-]
-
-#if d.dasha != none [
-  #section(d.texts.dasha_title)
-  #kvtable(d.dasha.summary)
-  #v(6pt)
-  #datatable(d.dasha.table)
-]
-
-#if d.windows.len() > 0 [
-  #section(d.texts.windows_title)
-  #blocks(d.windows_note)
-  #v(4pt)
-  #grid(
-    columns: (auto, 1fr),
-    gutter: 12pt,
-    ..d.windows.map(m => (
-      text(weight: "bold", fill: ACC, m.at(0)),
-      blocks(m.at(1))
-    )).flatten()
-  )
-]
-
-#if d.yogas.rows.len() > 0 [
-  #section(d.texts.yogas_title)
-  #datatable(d.yogas)
-]
-
-#if d.remedies.len() > 0 [
-  #section(d.texts.remedies_title)
-  #blocks(d.remedies)
-]
-
-#section(d.texts.about_title)
-#blocks(d.about)
-"""
-
 _WEALTH_BODY = """
 #let orn() = grid(
   columns: (1fr, auto, 1fr), gutter: 9pt, align: horizon,
@@ -2652,9 +2535,6 @@ _SQ_TEXTS = {
         "actions_title": "What To Do With This",
         "score": "Score",
         "period_headers": ["Period", "From", "To", "Verdict"],
-        "period_key": ("Each period is a major period (mahadasha) with one of its sub-periods (antardasha) "
-                       "inside it. Verdict: supportive means the sub-period favours money; demanding means it "
-                       "asks for care."),
         "cover_for": "for {name}",
         "career_title": "Career Significators in Your Chart",
         "dasha_title": "Active Dasha",
@@ -2692,8 +2572,6 @@ _SQ_TEXTS = {
         "actions_title": "इसका व्यावहारिक उपयोग",
         "score": "अंक",
         "period_headers": ["अवधि", "आरंभ", "समाप्ति", "स्थिति"],
-        "period_key": ("हर अवधि एक महादशा है, जिसके भीतर उसकी एक अंतर्दशा चलती है। स्थिति: अनुकूल का अर्थ है "
-                       "कि वह अवधि धन के लिए साथ देती है; कठिन का अर्थ है कि उसमें सावधानी चाहिए।"),
         "cover_for": "{name} के लिए",
         "career_title": "आपकी कुंडली में करियर कारक",
         "dasha_title": "सक्रिय दशा",
@@ -2770,8 +2648,6 @@ def single_question_pdf(
     except Exception as exc:
         log.info("delineation unavailable: %s", exc)
         omitted.append(T["omit_delineation"])
-    dignities = ({n: p["dignity"]["state"].replace("_", " ") for n, p in delin["planets"].items()}
-                 if delin else {})
 
     # Primary houses, in the topic's own order of importance. The earlier
     # filter compared "House 10" to the bare "10" in the table and never
@@ -2789,29 +2665,8 @@ def single_question_pdf(
         if key in wiki.SCORE_HOUSES else None
     key_list, why = report_text.key_planets(key, houses_rows_en, hi)
 
-    if key == "wealth":
-        house_cards = wealth_plain.house_cards(asc_sign_en, houses_rows_en, places, planet_facts, wr, hi)
-        planet_cards = wealth_plain.planet_cards(key_list, why, places, planet_facts, hi)
-        houses_md = planets_md = ""
-    else:
-        houses_md = "\n".join(
-            report_text.house_reading(h, houses_rows_en, places, dignities, hi) for h in wanted)
-        if key in wiki.SCORE_HOUSES:
-            summary = wiki.topic_summary_md(key, asc_sign_en, houses_rows_en, places, planet_facts, hi)
-            houses_md = summary + "\n\n" + houses_md
-        planet_lines = []
-        for name in key_list:
-            line = report_text.planet_reading(name, places, delin["planets"] if delin else None, hi)
-            if line:
-                planet_lines.append(f"{line}\n  *{why.get(name, '')}*")
-        planets_md = "\n".join(planet_lines)
-        if hi:
-            planets_md = report_text.NOTE_EN_ONLY_HI + "\n\n" + planets_md
-    career_md = ""
-    if key == "career" and delin and delin.get("career") and not hi:
-        career_md = "\n".join(
-            f"* **{c['planet']}** ({c['role']}, from the {c['from']}): {c['theme']}."
-            for c in delin["career"])
+    house_cards = wealth_plain.house_cards(asc_sign_en, houses_rows_en, places, planet_facts, wr, hi, key)
+    planet_cards = wealth_plain.planet_cards(key_list, why, places, planet_facts, hi, key)
 
     dasha = None
     windows: list = []
@@ -2822,25 +2677,15 @@ def single_question_pdf(
         dasha, _ = _dasha_block(session, when, language)
         if dasha is not None:
             try:
-                from .astro.delineation import ANTARDASHA_EFFECTS
                 periods = _upcoming_periods(session, when, 365 * 3)
                 running_maha = wiki.running_mahadasha(periods, when)
-                if key == "wealth":
-                    period_rows = wealth_plain.window_rows(periods, when, {k: why[k] for k in key_list}, hi)
-                    windows = [[r["name"], markdown_blocks(r["text"])] for r in period_rows]
-                    run_md = wealth_plain.running_md(running_maha, planet_facts, hi)
-                    classical = wiki.running_dasha_md(running_maha, planet_facts, hi)
-                    if run_md and classical:
-                        run_md = run_md + "\n\n" + classical
-                    running_blocks = markdown_blocks(run_md) if run_md else []
-                else:
-                    rows = report_text.outlook_rows(
-                        periods, ANTARDASHA_EFFECTS, hi, when=when,
-                        key_planets={k: why[k] for k in key_list}, key_label=T["marked"])
-                    run_md = wiki.running_dasha_md(running_maha, planet_facts, hi)
-                    windows = [[lbl, markdown_blocks(md)] for lbl, md in rows]
-                    if run_md:
-                        windows.insert(0, ["चल रही महादशा" if hi else "Running mahadasha", markdown_blocks(run_md)])
+                period_rows = wealth_plain.window_rows(periods, when, {k: why[k] for k in key_list}, hi, key)
+                windows = [[r["name"], markdown_blocks(r["text"])] for r in period_rows]
+                run_md = wealth_plain.running_md(running_maha, planet_facts, hi, key)
+                classical = wiki.running_dasha_md(running_maha, planet_facts, hi)
+                if run_md and classical:
+                    run_md = run_md + "\n\n" + classical
+                running_blocks = markdown_blocks(run_md) if run_md else []
             except Exception as exc:
                 log.warning("single report: sub-period windows unavailable: %s", exc)
     if dasha is None:
@@ -2892,9 +2737,6 @@ def single_question_pdf(
         "d9_north": "d9_north.svg" if "d9_north.svg" in files else "",
         "d9_south": "d9_south.svg" if "d9_south.svg" in files else "",
         "houses": houses_tbl,
-        "houses_read": markdown_blocks(houses_md),
-        "planets": markdown_blocks(planets_md),
-        "career": markdown_blocks(career_md),
         "dasha": dasha_data,
         "windows": windows,
         "windows_note": markdown_blocks(T["windows_note"]) if windows else [],
@@ -2904,41 +2746,39 @@ def single_question_pdf(
         "texts": T,
         "sample": _sample_block(sample, language),
     }
-    if key == "wealth":
-        files = {**files, **report_icons.icon_files(), "stars.png": _starfield_png(),
-                 "verdict.svg": _verdict_svg(wr["total"])}
-        name_txt = display_name(meta) or ""
-        data.update({
-            "theme": "night",
-            "badge": "".join(w[0] for w in brand.split()[:2]).upper(),
-            "cover_for": T["cover_for"].format(name=data["subject"]),
-            "birth_card": {
-                "initials": "".join(w[0] for w in name_txt.split()[:2]).upper() or "·",
-                "name": name_txt or data["subject"],
-                "rows": [["calendar", T["when"], meta.get("local_time", "—")],
-                         ["pin", T["place"], meta.get("place", "—")],
-                         ["ascend", T["lagna"], asc_sign],
-                         ["moon", T["moon"], moon_sign]],
-            },
-            "house_cards": _card_data(house_cards),
-            "houses_intro": markdown_blocks(wealth_plain.houses_intro(hi)),
-            "planet_cards": _card_data(planet_cards),
-            "brief": markdown_blocks(wealth_plain.brief_md(wr, places, planet_facts, running_maha, hi)),
-            "actions": markdown_blocks(wealth_plain.actions_md(wr, hi)),
-            "running": running_blocks,
-            "period_key": markdown_blocks(T["period_key"]),
-            "period_table": {"headers": T["period_headers"], "cols": [1, 0, 0, 0],
-                             "rows": [[r["name"], r["from"], r["to"], r["verdict"]] for r in period_rows]},
-            "verdict": {
-                "title": wiki.TOPIC_LABEL[key][1 if hi else 0],
-                "label": wr["verdict"] if hi else wr["verdict"].capitalize(),
-                "score": f"अंक {wr['total']}" if hi else f"Score {wr['total']}",
-                "note": ("पैमाना: -1 या कम दबाव में · 0 से 2 मिश्रित · 3 या अधिक अनुकूल।" if hi
-                         else "Scale: -1 or lower strained · 0 to 2 mixed · 3 or higher supportive."),
-            },
+    files = {**files, **report_icons.icon_files(), "stars.png": _starfield_png(),
+             "verdict.svg": _verdict_svg(wr["total"])}
+    name_txt = display_name(meta) or ""
+    data.update({
+        "theme": "night",
+        "badge": "".join(w[0] for w in brand.split()[:2]).upper(),
+        "cover_for": T["cover_for"].format(name=data["subject"]),
+        "birth_card": {
+            "initials": "".join(w[0] for w in name_txt.split()[:2]).upper() or "·",
+            "name": name_txt or data["subject"],
+            "rows": [["calendar", T["when"], meta.get("local_time", "—")],
+                     ["pin", T["place"], meta.get("place", "—")],
+                     ["ascend", T["lagna"], asc_sign],
+                     ["moon", T["moon"], moon_sign]],
+        },
+        "house_cards": _card_data(house_cards),
+        "houses_intro": markdown_blocks(wealth_plain.houses_intro(hi, key)),
+        "planet_cards": _card_data(planet_cards),
+        "brief": markdown_blocks(wealth_plain.brief_md(wr, places, planet_facts, running_maha, hi, key)),
+        "actions": markdown_blocks(wealth_plain.actions_md(wr, hi, key)),
+        "running": running_blocks,
+        "period_key": markdown_blocks(wealth_plain.period_key(hi, key)),
+        "period_table": {"headers": T["period_headers"], "cols": [1, 0, 0, 0],
+                         "rows": [[r["name"], r["from"], r["to"], r["verdict"]] for r in period_rows]},
+        "verdict": {
+            "title": wiki.TOPIC_LABEL[key][1 if hi else 0],
+            "label": wr["verdict"] if hi else wr["verdict"].capitalize(),
+            "score": f"अंक {wr['total']}" if hi else f"Score {wr['total']}",
+            "note": ("पैमाना: -1 या कम दबाव में · 0 से 2 मिश्रित · 3 या अधिक अनुकूल।" if hi
+                     else "Scale: -1 or lower strained · 0 to 2 mixed · 3 or higher supportive."),
+        },
         })
-    body = _WEALTH_BODY if key == "wealth" else _SINGLE_QUESTION_BODY
-    return _compile(body, data, files)
+    return _compile(_WEALTH_BODY, data, files)
 
 
 SAMPLE_TEXTS = {

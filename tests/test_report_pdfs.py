@@ -193,7 +193,7 @@ class ReportPdfs(unittest.TestCase):
 
     def test_topic_report_marks_the_periods_that_switch_the_topic_on(self):
         text = " ".join(_strings(self.get("sq_marriage_timing", "en").data["windows"]))
-        self.assertIn("activates this topic", text)
+        self.assertIn("switches the topic on", text)
         self.assertRegex(text, r"lord of the (seventh|fourth|second|eleventh|eighth) house")
 
     def test_a_model_answer_is_used_when_there_is_one(self):
