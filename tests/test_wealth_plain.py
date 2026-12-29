@@ -101,6 +101,35 @@ def test_window_rows_mark_running_period_and_key_periods():
     assert "This period switches the topic on (Saturn: lord of the 2nd house)" in rows[1]["text"]
 
 
+def test_career_cards_use_career_houses_and_wording():
+    wr = wiki.topic_read("career", "Aries", ROWS, PLACES, PLANETS, hi=False)
+    cards = wealth_plain.house_cards("Aries", ROWS, PLACES, PLANETS, wr, hi=False, topic="career")
+    titles = {c["title"] for c in cards}
+    assert "Career and profession" in titles and "Gains and results" in titles
+    assert "Income and gains" not in titles
+    assert all("money" not in c["body"].lower() for c in cards if c["title"] == "Career and profession")
+    brief = wealth_plain.brief_md(wr, PLACES, PLANETS, "Mars", hi=False, topic="career")
+    assert f"Your career score is {wr['total']}" in brief
+    assert "Your strongest career house is the" in brief or "No single career house stands out" in brief
+
+
+def test_marriage_window_rows_use_marriage_wording():
+    when = dt.datetime(2026, 6, 1)
+    periods = [("Venus", "Jupiter", dt.datetime(2026, 1, 1), dt.datetime(2026, 9, 1)),
+               ("Venus", "Saturn", dt.datetime(2026, 9, 1), dt.datetime(2027, 3, 1))]
+    rows = wealth_plain.window_rows(periods, when, {}, hi=False, topic="marriage")
+    assert "supportive for relationships and marriage" in rows[0]["text"]
+    assert "demanding for relationships and marriage" in rows[1]["text"]
+    assert "money" not in " ".join(r["text"] for r in rows).lower()
+
+
+def test_hindi_topic_headers_follow_the_topic():
+    wr = wiki.topic_read("marriage", "Aries", ROWS, PLACES, PLANETS, hi=True)
+    assert "विवाह-स्कोर" in wealth_plain.brief_md(wr, PLACES, PLANETS, None, hi=True, topic="marriage")
+    assert "इच्छापूर्ति" in " ".join(
+        c["title"] for c in wealth_plain.house_cards("Aries", ROWS, PLACES, PLANETS, wr, hi=True, topic="marriage"))
+
+
 def test_band_thresholds_match_the_scoring():
     assert wiki.band(3) == "supportive"
     assert wiki.band(0) == "mixed"
