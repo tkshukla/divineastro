@@ -2371,6 +2371,36 @@ _SQ_TEXTS = {
 }
 
 
+def _wealth_summary_md(bundle, houses_rows_en, places, delin, hi: bool) -> str:
+    """The wealth houses' score, each house's reasons, and the book reading of planets placed in them."""
+    from . import wiki
+    lagna = bundle["objects"]["ASC"]["sign"]
+    wr = wiki.wealth_read(lagna, houses_rows_en, places, (delin or {}).get("planets", {}), hi)
+    if hi:
+        head = (f"**धन-भाव: {wr['verdict']}** (अंक {wr['total']})। यह इस ऐप के नियमों पर आधारित सारांश है, "
+                "शास्त्रीय निर्णय नहीं: हर भाव के अंक उसके भावेश की स्थिति, भावेश का भाव और उसमें स्थित "
+                "शुभ/पाप ग्रहों से तय होते हैं।")
+    else:
+        head = (f"**Wealth houses: {wr['verdict']}** (score {wr['total']}). This summary follows this app's rules, "
+                "not a classical verdict: each house earns points from its lord's dignity and house, and from "
+                "benefic or malefic planets placed in it.")
+    lines = [head]
+    for hs in wr["houses"]:
+        name = wiki.house_name(hs["house"], hi)
+        why = "; ".join(hs["reasons"]) if hs["reasons"] else ("कोई स्पष्ट संकेत नहीं" if hi else "no clear signal")
+        lord = report_text._p(hs["lord"], hi) if hs["lord"] else "—"
+        if hi:
+            lines.append(f"* **{name} भाव** (भावेश {lord}): {hs['points']:+d} — {why}")
+        else:
+            lines.append(f"* **{name} house** (lord {lord}): {hs['points']:+d} — {why}")
+    if not hi:
+        for name, h in wiki.occupants_of(wiki.WEALTH_HOUSES, places):
+            text, source = wiki.placement(lagna, name, h)
+            if text:
+                lines.append(f"* **{name} in the {wiki.house_name(h, False)} house**: {text}. *Source: {source}.*")
+    return "\n".join(lines)
+
+
 def single_question_pdf(
     session,
     topic: str,
@@ -2437,6 +2467,8 @@ def single_question_pdf(
 
     houses_md = "\n".join(
         report_text.house_reading(h, houses_rows_en, places, dignities, hi) for h in wanted)
+    if key == "wealth":
+        houses_md = _wealth_summary_md(bundle, houses_rows_en, places, delin, hi) + "\n\n" + houses_md
 
     key_list, why = report_text.key_planets(key, houses_rows_en, hi)
     planet_lines = []
