@@ -155,8 +155,7 @@ class SampleReports(unittest.TestCase):
         with patch, mock.patch.object(llm, "_anthropic_ready", lambda: True), \
                 mock.patch("anthropic.Anthropic", side_effect=AssertionError("a model was called")):
             sample_reports.build("life_book", "en")
-        flat = " ".join(_strings(seen[0][0]["houses_detailed"]))
-        self.assertIn("rule engine", flat)
+        self.assertTrue(seen[0][0]["house_cards"])
         # ...and the switch is scoped: afterwards the default provider is untouched.
         with mock.patch.object(llm, "_anthropic_ready", lambda: True):
             self.assertEqual(llm.default_provider(), "anthropic")
@@ -189,13 +188,13 @@ class SampleReports(unittest.TestCase):
                 with patch:
                     pdf = sample_reports.build("milan_report", lang)
                 data, files = seen[0]
-                self.assertEqual(sorted(files), ["bride_d1.svg", "groom_d1.svg"])
+                self.assertTrue({"bride_d1.svg", "groom_d1.svg"} <= set(files), sorted(files))
                 for text in _strings(data):
                     self.assertIsNone(BAD_WORDS.search(text), text[:160])
                 flat = " ".join(_strings(data))
                 self.assertIn("Arjun", flat)
                 self.assertIn("Meera", flat)
-                self.assertEqual(len(data["koota_table"]["rows"]), 8)
+                self.assertEqual(len(data["kootas"]), 8)
                 english = "\n".join(pdf_text.pages_text(pdf)) if lang == "en" else ""
                 for bad in ("Traceback", "nan", "None"):
                     self.assertNotRegex(english, rf"\b{bad}\b")

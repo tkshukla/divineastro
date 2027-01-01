@@ -138,8 +138,8 @@ def first_screen(browser, base: str) -> None:
             ph = pg.page.get_attribute("#ask-home-q", "placeholder")
             check(f"[{tag}] the field's example is '{Q_MARRIAGE[lang]}'", ph == Q_MARRIAGE[lang], ph)
             box, cta = pg.rect("#ask-box"), pg.rect("#home-cta")
-            check(f"[{tag}] the question box comes first, the kundali button under it",
-                  box["bottom"] <= cta["top"], f"{box['bottom']:.0f} / {cta['top']:.0f}")
+            check(f"[{tag}] the kundali button comes first, the question box under it",
+                  cta["bottom"] <= box["top"], f"{cta['bottom']:.0f} / {box['top']:.0f}")
             check(f"[{tag}] the kundali button is still on the first screen", cta["bottom"] <= h,
                   f"bottom {cta['bottom']:.0f} of {h}")
             check(f"[{tag}] Ask and the field are big enough for a thumb",

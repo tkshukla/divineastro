@@ -312,9 +312,13 @@ def nothing_when_blocked(browser, base: str) -> None:
     pg.page.evaluate("state.provider = 'off'")
     pg.page.fill("#q", "Will I get a promotion in my career?")
     pg.page.click("#send")
-    pg.page.wait_for_selector(".modal-backdrop", timeout=10000)
-    check("a blocked question opens the sign-in sheet", pg.page.locator(".modal-backdrop").count() == 1)
+    pg.page.wait_for_selector(".ask-gate .offer-go", timeout=10000)
+    check("a blocked question shows the sign-in card, with no pop-up",
+          pg.page.locator(".modal-backdrop").count() == 0)
     check("no offer card anywhere", pg.page.locator(".offer-card").count() == 0)
+    pg.page.click(".ask-gate .offer-go")
+    pg.page.wait_for_selector(".modal-backdrop", timeout=10000)
+    check("its button opens the sign-in sheet", pg.page.locator(".modal-backdrop").count() == 1)
     check("the sheet shows no price or product",
           "₹" not in pg.page.locator(".modal-backdrop").inner_text())
     check("no offer events were reported",
@@ -335,8 +339,11 @@ def nothing_when_blocked(browser, base: str) -> None:
     ask_n = pg.page.locator("#thread .msg.bot").count()
     pg.page.fill("#q", "One more?")
     pg.page.click("#send")
+    pg.page.wait_for_selector(".ask-gate .offer-go", timeout=10000)
+    check("the paywall shows its card, with no pop-up", pg.page.locator(".modal.store").count() == 0 and ask_n > 0)
+    pg.page.click(".ask-gate .offer-go")
     pg.page.wait_for_selector(".modal.store", timeout=10000)
-    check("the paywall still opens the store by itself", pg.page.locator(".modal.store").count() == 1 and ask_n > 0)
+    check("its button opens the store", pg.page.locator(".modal.store").count() == 1)
     check("and no offer was reported at 0 left",
           len([e for e in events if e.get("name") == "offer_shown"]) == shown_before, str(events))
     ctx.close()

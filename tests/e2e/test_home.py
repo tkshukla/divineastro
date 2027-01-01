@@ -36,10 +36,10 @@ def run_profile(p, browser, base: str, name: str, args: dict, expect_n: int) -> 
     sub = pg.page.inner_text("#free-badge-sub")
     check("badge says no card is needed", "No card" in sub, repr(sub))
     b, cta, ask = pg.rect("#free-badge"), pg.rect("#home-cta"), pg.rect("#ask-box")
-    # DIVASTRO-167: the question box leads now; the kundali button (DIVASTRO-134's main
-    # button) and the badge follow it, and all three still fit the first screen.
-    check("the question box is visible without scrolling, and comes first (DIVASTRO-167)",
-          ask["bottom"] <= vh and ask["bottom"] <= cta["top"], f"box {ask['top']:.0f}-{ask['bottom']:.0f}, button {cta['top']:.0f}")
+    # The kundali button leads (birth details first, then the reading). The question box
+    # sits under the badge and is not needed to get a reading.
+    check("the kundali button is the first action on the screen",
+          cta["bottom"] <= vh and cta["top"] < ask["top"], f"button {cta['top']:.0f}, box {ask['top']:.0f}")
     check("badge is visible without scrolling", b["bottom"] <= vh, f"bottom {b['bottom']:.0f} of {vh}")
     check("kundali button is visible without scrolling", cta["bottom"] <= vh, f"bottom {cta['bottom']:.0f} of {vh}")
     check("kundali button before the badge, the badge under it (DIVASTRO-134)", cta["bottom"] <= b["top"] + 1)

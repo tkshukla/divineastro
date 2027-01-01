@@ -119,6 +119,8 @@ def flow(browser, base: str, lang: str) -> None:
     # The 4th question: out of questions -> the store, the Starter first.
     pg.page.fill("#q", "When will I get a promotion?")
     pg.page.click("#send")
+    pg.page.wait_for_selector(".ask-gate .offer-go", timeout=10000)
+    pg.page.click(".ask-gate .offer-go")
     pg.page.wait_for_selector(".modal.store", timeout=10000)
     pg.page.wait_for_timeout(500)
     first = pg.page.locator(".modal.store .store-sec").first

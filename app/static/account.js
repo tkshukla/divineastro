@@ -2366,19 +2366,34 @@ function restoreGuestAnswer() {
   } catch (ex) { console.warn("guest answer:", ex); }   // never in the way of the parked question
 }
 
+/* A sign-in or buy prompt inside the chat, in place of a pop-up: the question stays on
+   screen, and the visitor chooses when to open the sheet. */
+function askGate(detail, text, button, onGo) {
+  const el = document.createElement("div");
+  el.className = "ask-gate";
+  el.setAttribute("role", "note");
+  el.dataset.offer = detail;
+  el.innerHTML = `<p class="offer-text">${escapeHtml(text)}</p>
+    <button type="button" class="offer-go">${escapeHtml(button)}</button>`;
+  el.querySelector(".offer-go").onclick = () => { el.remove(); onGo(); };
+  document.querySelector("#thread")?.append(el);
+  if (typeof scrollThread === "function") scrollThread(true);
+  return el;
+}
+
 /* Called by app.js when /api/ask returns 401 or 402. */
 function handleAskRejection(status, detail, question) {
   acct.pendingQuestion = question;
   if (status === 401) {
     // Sign-in reloads the page; keep the question so it is asked when they are back.
     if (typeof parkQuestion === "function") parkQuestion(question);
-    openSignIn(null, "ask");
+    askGate("ask_sign_in", at("askGateSignIn"), at("askGateSignInBtn"), () => openSignIn(null, "ask"));
     return true;
   }
   if (status === 402) {
     if (acct.user) acct.user.credits = 0;
     renderAccountBar();
-    openStore(true);
+    askGate("ask_out", at("askGateOut"), at("askGateOutBtn"), () => openStore(true));
     return true;
   }
   return false;

@@ -115,6 +115,8 @@ def guest_flow(browser, base: str, lang: str) -> None:
 
     q2 = "And my marriage?" if lang == "en" else "और मेरी शादी?"
     ask(pg, q2)
+    pg.page.wait_for_selector(".ask-gate .offer-go", timeout=15000)
+    pg.page.click(".ask-gate .offer-go")
     pg.page.wait_for_selector(".modal .modal-title", timeout=15000)
     title = pg.page.inner_text(".modal .modal-title")
     want_title = {"en": "Sign in to keep asking — 3 more questions free",
@@ -161,6 +163,8 @@ def oauth_flow(browser, base: str) -> None:
     ask(pg, "Is this a good year for money?")
     pg.page.wait_for_selector(".offer-card.guest-cta", timeout=30000)
     ask(pg, "What about my health?")
+    pg.page.wait_for_selector(".ask-gate .offer-go", timeout=15000)
+    pg.page.click(".ask-gate .offer-go")
     pg.page.wait_for_selector(".modal .modal-title", timeout=15000)
     pg.sign_in("guest-oauth@e2e.test", "Guest OAuth")             # the provider round trip
     pg.page.goto(base + "/?welcome=1", wait_until="domcontentloaded")
@@ -192,8 +196,11 @@ def bot_flow(browser, base: str) -> None:
     cast_signed_out(pg)
     check("no guest line is offered", not pg.page.is_visible("#guest-line"))
     ask(pg, "Will I get a new job?")
+    pg.page.wait_for_selector(".ask-gate .offer-go", timeout=15000)
+    check("the first question shows the sign-in card, no pop-up", pg.page.locator(".modal").count() == 0)
+    pg.page.click(".ask-gate .offer-go")
     pg.page.wait_for_selector(".modal .modal-title", timeout=15000)
-    check("the first question goes straight to the sign-in sheet (the DIVASTRO-129 one)",
+    check("the card's button opens the sign-in sheet (the DIVASTRO-129 one)",
           pg.page.inner_text(".modal .modal-title").strip() == "One step to get your answer",
           pg.page.inner_text(".modal .modal-title"))
     check("and nothing was answered", pg.page.locator(".offer-card.guest-cta").count() == 0)
