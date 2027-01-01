@@ -97,6 +97,8 @@ def english(browser, base: str) -> None:
     pg.page.wait_for_selector(".offer-card.guest-cta", timeout=30000)
     q2 = "When will I marry?"
     ask(pg, q2)
+    pg.page.wait_for_selector(".offer-card.ask-gate .offer-go", timeout=15000)
+    pg.page.click(".offer-card.ask-gate .offer-go")
     pg.page.wait_for_selector(".modal .guest-pay-offer", timeout=15000)
     offer = pg.page.inner_text(".guest-pay-offer")
     check("[en] the sign-in sheet offers 'Pay ₹21 with UPI / card — no sign-in needed'",

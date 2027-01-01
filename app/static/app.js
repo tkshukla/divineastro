@@ -1044,6 +1044,33 @@ function choosePlace(p) {
   placeChosen.textContent =
     `${p.latitude.toFixed(4)}°, ${p.longitude.toFixed(4)}° · ${p.timezone}`;
   hideSuggestions();
+  saveBirthDraft();
+}
+
+const BIRTH_DRAFT = "astro.birthDraft";
+function saveBirthDraft() {
+  try {
+    sessionStorage.setItem(BIRTH_DRAFT, JSON.stringify({
+      date: $("#f-date").value, time: $("#f-time").value, unknown: $("#f-unknown").checked,
+      place: state.place || null, placeText: placeInput.value,
+      name: $("#f-name").value, gender: $("#f-gender").value, question: $("#f-question").value,
+    }));
+  } catch { /* private mode */ }
+}
+function restoreBirthDraft() {
+  let d = null;
+  try { d = JSON.parse(sessionStorage.getItem(BIRTH_DRAFT) || "null"); } catch { return; }
+  if (!d) return;
+  $("#f-date").value = d.date || "";
+  $("#f-unknown").checked = !!d.unknown;
+  $("#f-time").value = d.time || "12:00";
+  $("#f-time").disabled = !!d.unknown;
+  $("#f-name").value = d.name || "";
+  $("#f-gender").value = d.gender || "";
+  $("#f-question").value = d.question || "";
+  if (d.place) choosePlace(d.place);
+  else placeInput.value = d.placeText || "";
+  updateTimeHint();
 }
 
 /* The "born after midnight" note only matters for a night or early-morning birth,
@@ -1062,6 +1089,9 @@ $("#f-unknown").addEventListener("change", (e) => {
   t.disabled = e.target.checked;
   if (e.target.checked) t.value = "12:00";
 });
+$("#birth-form").addEventListener("input", saveBirthDraft);
+$("#birth-form").addEventListener("change", saveBirthDraft);
+restoreBirthDraft();
 
 $("#birth-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1098,9 +1128,13 @@ $("#birth-form").addEventListener("submit", async (e) => {
     gender: $("#f-gender")?.value || "",
   };
 
+  const typedQuestion = $("#f-question").value.trim().slice(0, 500);
+  if (typedQuestion && !state.pendingAsk) state.pendingAsk = typedQuestion;
+
   try {
     await castChart(payload);
     saveBirth(payload);
+    try { sessionStorage.removeItem(BIRTH_DRAFT); } catch { /* ignore */ }
     // DIVASTRO-167: the visitor came here to ask something; ask it now.
     if (state.pendingAsk) askNow();
   } catch (ex) {
@@ -2101,17 +2135,19 @@ $("#chips-toggle").addEventListener("click", () => {
   });
 })();
 
-// Text size for the answers: A- / A+, remembered.
+// Text size for the answers: A- / A+, remembered. The default is 1.15, and its key is
+// new so a size stored before that default does not keep the smaller text.
 (() => {
-  const STEPS = [0.9, 1, 1.1, 1.2, 1.35];
-  let i = 1;
+  const STEPS = [0.9, 1, 1.15, 1.3, 1.45];
+  const KEY = "da_read_scale_v2";
+  let i = 2;
   try {
-    const saved = parseFloat(localStorage.getItem("da_read_scale") || "1");
+    const saved = parseFloat(localStorage.getItem(KEY) || "1.15");
     if (STEPS.includes(saved)) i = STEPS.indexOf(saved);
   } catch { /* private mode */ }
   const apply = () => {
     document.documentElement.style.setProperty("--read-scale", String(STEPS[i]));
-    try { localStorage.setItem("da_read_scale", String(STEPS[i])); } catch { /* ignore */ }
+    try { localStorage.setItem(KEY, String(STEPS[i])); } catch { /* ignore */ }
     $("#fs-down").disabled = i === 0;
     $("#fs-up").disabled = i === STEPS.length - 1;
   };

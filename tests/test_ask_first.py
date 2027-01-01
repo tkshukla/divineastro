@@ -185,14 +185,14 @@ def app_checks() -> None:
     print("\n3. The app")
     index = (STATIC / "index.html").read_text(encoding="utf-8")
     home = index[index.index('id="stage-home"'):index.index('id="home-footer"')]
-    order = ["home-tagline", "ask-box", "ask-home-q", "ask-home-go", "ask-chips", "home-cta", "free-badge", "today-strip"]
+    order = ["home-tagline", "home-cta", "free-badge", "ask-box", "ask-home-q", "ask-home-go", "ask-chips", "today-strip"]
     pos = [home.find(f'id="{i}"') for i in order]
-    check("home: tagline > question box (field, Ask, chips) > kundali button > badge > Today",
+    check("home: tagline > kundali button > badge > question box (field, Ask, chips) > Today",
           all(p >= 0 for p in pos) and pos == sorted(pos), str(dict(zip(order, pos))))
     chips = re.findall(r'class="ask-chip" data-topic="(\w+)"', home)
     check("five topic chips", chips == ["marriage", "career", "money", "health", "muhurat"], str(chips))
     check("the birth step has the waiting question", 'id="ask-pending"' in index and 'id="ask-pending-q"' in index)
-    check("no inline script added to the home box", "<script" not in home[home.index('id="ask-box"'):home.index('id="home-cta"')])
+    check("no inline script added to the home box", "<script" not in home[home.index('id="ask-box"'):home.index('id="today-strip"')])
     app_js = (STATIC / "app.js").read_text(encoding="utf-8")
     for needle, what in (('daTrack?.("ask_box_shown", "home")', "ask_box_shown home"),
                          ('daTrack?.("ask_chip", b.dataset.topic)', "ask_chip <topic>"),
@@ -203,6 +203,27 @@ def app_checks() -> None:
         check(f"app.js: {what}", needle in app_js)
     visit = (STATIC / "visit.js").read_text(encoding="utf-8")
     check("visit.js drops ?ask= from what it reports", "p.delete('ask')" in visit)
+
+
+def ux_checks() -> None:
+    print("\n4. Customer feedback: form kept, bigger text, no pop-ups while asking")
+    app_js = (STATIC / "app.js").read_text(encoding="utf-8")
+    acct_js = (STATIC / "account.js").read_text(encoding="utf-8")
+    index = (STATIC / "index.html").read_text(encoding="utf-8")
+    check("the birth form is saved as it is typed and restored on return",
+          'sessionStorage.setItem(BIRTH_DRAFT' in app_js and "restoreBirthDraft();" in app_js
+          and '$("#birth-form").addEventListener("input", saveBirthDraft)' in app_js)
+    check("the draft is cleared only after a successful cast",
+          app_js.index("castChart(payload);") < app_js.index("removeItem(BIRTH_DRAFT)"))
+    check("an optional question on the birth form is asked right after the reading",
+          'id="f-question"' in index and 'const typedQuestion = $("#f-question")' in app_js)
+    check("the reading text starts at 1.15 under a new key",
+          'KEY = "da_read_scale_v2"' in app_js and "let i = 2;" in app_js)
+    check("sign-in and buy prompts during a question are inline, not modals",
+          'askGate("ask_sign_in"' in acct_js and 'askGate("ask_out"' in acct_js
+          and 'openSignIn(null, "ask");\n    return true;' not in acct_js)
+    check("the question box sits under the kundali button",
+          index.index('id="home-cta"') < index.index('id="ask-box"'))
 
 
 def analytics_checks() -> None:
@@ -228,6 +249,7 @@ def main() -> int:
     page_checks()
     text_checks()
     app_checks()
+    ux_checks()
     analytics_checks()
     print("\n" + "=" * 60)
     if failures:

@@ -111,11 +111,14 @@ def resume_checks(browser, base: str) -> None:
     pg.page.fill("#q", QUESTION)
     pg.page.tap("#send")
     try:
+        pg.page.wait_for_selector(".offer-card.ask-gate .offer-go", timeout=10000)
+        no_popup = pg.page.locator(".modal").count() == 0
+        pg.page.click(".offer-card.ask-gate .offer-go")
         pg.page.wait_for_selector(".modal .oauth-btn", timeout=10000)
-        walled = True
+        walled = no_popup
     except Exception:
         walled = False
-    check("signed out, asking a question opens the sign-in wall", walled)
+    check("signed out, asking a question shows the sign-in card (no pop-up), whose button opens the wall", walled)
     parked = pg.page.evaluate("localStorage.getItem('astro.pendingQuestion')")
     check("the question is parked so the redirect cannot lose it",
           bool(parked) and json.loads(parked)["q"] == QUESTION, str(parked)[:80])
