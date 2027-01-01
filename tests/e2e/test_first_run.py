@@ -111,9 +111,9 @@ def resume_checks(browser, base: str) -> None:
     pg.page.fill("#q", QUESTION)
     pg.page.tap("#send")
     try:
-        pg.page.wait_for_selector(".offer-card.ask-gate .offer-go", timeout=10000)
+        pg.page.wait_for_selector(".ask-gate .offer-go", timeout=10000)
         no_popup = pg.page.locator(".modal").count() == 0
-        pg.page.click(".offer-card.ask-gate .offer-go")
+        pg.page.click(".ask-gate .offer-go")
         pg.page.wait_for_selector(".modal .oauth-btn", timeout=10000)
         walled = no_popup
     except Exception:

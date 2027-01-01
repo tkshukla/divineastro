@@ -177,9 +177,9 @@ def paywall_after_free_questions(p, browser, base: str) -> None:
     check("the 4th question is refused with 402, not silently answered",
           402 in statuses, str(statuses))
     check("a 402 shows the buy card and no pop-up by itself",
-          pg.page.locator(".offer-card.ask-gate .offer-go").count() > 0
+          pg.page.locator(".ask-gate .offer-go").count() > 0
           and pg.page.locator(".modal, .modal-backdrop").count() == 0)
-    pg.page.click(".offer-card.ask-gate .offer-go")
+    pg.page.click(".ask-gate .offer-go")
     pg.page.wait_for_selector(".modal", timeout=10000)
     check("the buy card's button opens the store", pg.page.locator(".modal").count() > 0)
 
@@ -195,9 +195,9 @@ def signin_after_rejected_question(p, browser, base: str) -> None:
     pg.page.route("**/api/ask/stream", lambda route: route.fulfill(
         status=401, content_type="application/json", body='{"detail":"Sign in to ask."}'))
     ask(pg, "Will I change my job this year?")
-    pg.page.wait_for_selector(".offer-card.ask-gate .offer-go", timeout=10000)
+    pg.page.wait_for_selector(".ask-gate .offer-go", timeout=10000)
     check("the sign-in sheet does not pop up by itself", pg.page.locator(".modal").count() == 0)
-    pg.page.click(".offer-card.ask-gate .offer-go")
+    pg.page.click(".ask-gate .offer-go")
     pg.page.wait_for_selector(".modal-title", timeout=10000)
     title = pg.page.locator(".modal-title").first.inner_text()
     sub = pg.page.locator(".modal-sub").first.inner_text()

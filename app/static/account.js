@@ -2370,7 +2370,7 @@ function restoreGuestAnswer() {
    screen, and the visitor chooses when to open the sheet. */
 function askGate(detail, text, button, onGo) {
   const el = document.createElement("div");
-  el.className = "offer-card ask-gate";
+  el.className = "ask-gate";
   el.setAttribute("role", "note");
   el.dataset.offer = detail;
   el.innerHTML = `<p class="offer-text">${escapeHtml(text)}</p>

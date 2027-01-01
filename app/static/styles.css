@@ -2687,7 +2687,7 @@ html[lang="ne"] { --sans: "Segoe UI", Inter, system-ui, -apple-system, "Helvetic
 
 /* Offer cards: under a finished answer, and on the dashboard. Quiet on purpose:
    no motion, no overlay, a close button, nothing blocks the question box. */
-.offer-card {
+.offer-card, .ask-gate {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
   position: relative; margin: 8px 0 14px; padding: 10px 48px 10px 14px;
   border: 1px solid rgba(var(--gold-rgb), 0.35); border-radius: 12px;
